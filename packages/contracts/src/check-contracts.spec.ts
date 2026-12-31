@@ -20,7 +20,8 @@ const INVALID_PATH = `examples/${MESSAGE}/invalid/without-name.json`;
 const MISSING_ROOT = join(PROJECT_ROOT, 'does-not-exist');
 const MESSAGE_PARTS = ['type', 'body'];
 const PUBLISHING_SERVICES = ['access', 'board', 'integration', 'run', 'task'];
-const PROJECT_ACTIVITIES = readContractSources(PROJECT_ROOT).activities;
+const { activities: PROJECT_ACTIVITIES, agentProfiles: PROJECT_PROFILES } =
+  readContractSources(PROJECT_ROOT);
 // WHY: cargas públicas que não são mensagens do barramento: ficam em schemas/
 // para serem validadas por nome, mas não seguem o envelope comum nem têm origin.
 const NON_BUS_PAYLOADS = ['integration.webhook-event.v1'];
@@ -67,6 +68,7 @@ function sources(changes: Partial<ContractSources> = {}): ContractSources {
       file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ],
     activities: PROJECT_ACTIVITIES,
+    agentProfiles: PROJECT_PROFILES,
     ...changes,
   };
 }
@@ -144,9 +146,9 @@ describe('checkContracts: esquemas', () => {
   });
 
   it('acusa a falta de esquemas', () => {
-    expect(
-      messagesOf({ schemas: [], examples: [], activities: PROJECT_ACTIVITIES }),
-    ).toEqual(['schemas: nenhum esquema encontrado']);
+    expect(messagesOf(sources({ schemas: [], examples: [] }))).toEqual([
+      'schemas: nenhum esquema encontrado',
+    ]);
   });
 
   it('acusa o nome fora do padrão <nome>.v<n>.json', () => {
@@ -340,6 +342,7 @@ describe('readContractSources', () => {
       schemas: [],
       examples: [],
       activities: [],
+      agentProfiles: [],
     });
   });
 });
@@ -352,7 +355,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 32 esquemas, 410 exemplos e 4 atividades conferidos',
+      'ok: 32 esquemas, 410 exemplos e 4 atividades conferidos; perfis de agente: 1',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:agent-profile",
+  "title": "Perfil de agente",
+  "description": "Uma versão imutável de um perfil funcional de agente operador (ADR 0067): o objetivo, as instruções, a capacidade, os dados que lê e escreve, por nome lógico, as ações e os motivos de devolução. A instrução em texto não concede permissão. Versão nova é arquivo novo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "version",
+    "title",
+    "description",
+    "capability",
+    "objective",
+    "instructions",
+    "reads",
+    "writes",
+    "actions",
+    "returnReasons"
+  ],
+  "properties": {
+    "name": {
+      "description": "Nome do perfil, sem a versão.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 60
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "description": "Rótulo do perfil na tela.",
+      "$ref": "#/$defs/label"
+    },
+    "description": {
+      "description": "O que o perfil faz, para quem cadastra o agente.",
+      "$ref": "#/$defs/text"
+    },
+    "capability": {
+      "description": "O que o executor sabe fazer com o perfil. extraction: tira valores de textos lidos, com a citação de onde saíram.",
+      "enum": ["extraction"]
+    },
+    "objective": {
+      "description": "O resultado que o agente busca, em uma frase.",
+      "$ref": "#/$defs/text"
+    },
+    "instructions": {
+      "description": "As instruções ao modelo, na ordem.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "reads": {
+      "description": "Os dados que o agente pode ler. A política da etapa liga cada um a um campo do processo.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/readData"
+      }
+    },
+    "writes": {
+      "description": "Os dados que o agente pode escrever, ligados a campos como os de reads.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/writtenData"
+      }
+    },
+    "actions": {
+      "description": "contribute: entrega o resultado para uma pessoa revisar; request_review: devolve a tarefa à equipe com um motivo; complete: conclui a tarefa.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["contribute", "request_review", "complete"]
+      }
+    },
+    "returnReasons": {
+      "description": "Os motivos com que o agente devolve a tarefa às pessoas.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/returnReason"
+      }
+    }
+  },
+  "$defs": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "dataId": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]{0,39}$"
+    },
+    "dataType": {
+      "description": "Os tipos de campo que um agente lê e escreve.",
+      "enum": ["text", "number", "date", "choice", "boolean"]
+    },
+    "readData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "type"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/dataId"
+        },
+        "title": {
+          "$ref": "#/$defs/label"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "type": {
+          "$ref": "#/$defs/dataType"
+        }
+      }
+    },
+    "writtenData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "type"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/dataId"
+        },
+        "title": {
+          "$ref": "#/$defs/label"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "type": {
+          "$ref": "#/$defs/dataType"
+        },
+        "quotedFrom": {
+          "description": "O dado lido de onde o valor é copiado, letra por letra. O serviço de tarefas confere a citação na fonte.",
+          "$ref": "#/$defs/dataId"
+        }
+      },
+      "if": {
+        "properties": {
+          "quotedFrom": true
+        },
+        "required": ["quotedFrom"]
+      },
+      "then": {
+        "properties": {
+          "type": {
+            "const": "text"
+          }
+        }
+      }
+    },
+    "returnReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "title"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+          "maxLength": 60
+        },
+        "title": {
+          "$ref": "#/$defs/label"
+        }
+      }
+    }
+  }
+}

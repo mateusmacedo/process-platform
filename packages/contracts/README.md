@@ -60,6 +60,9 @@ packages/contracts/
   examples/<nome>.v<n>/invalid/<caso>.json exemplos que o esquema recusa
   activities/activity-type.schema.json     o meta-esquema de cada entrada do catálogo de atividades
   activities/<nome>.v<n>.json              uma entrada por atividade e versão, imutável
+  agent-profiles/agent-profile.schema.json o meta-esquema de cada perfil de agente
+  agent-profiles/<nome>.v<n>.json          um perfil por versão, imutável
+  agent-profiles/published.json            o resumo de cada versão publicada, que denuncia a mudança
   conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
   conformance/file-types.json              o catálogo dos arquivos que um campo do formulário aceita
   conformance/field-check-cases.json       os casos da conferência de um campo por API: caminho, valor e status
@@ -70,7 +73,9 @@ packages/contracts/
   src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
   src/example-check.ts                     os exemplos válidos e inválidos de cada esquema
-  src/activity-check.ts                    o meta-esquema e cada entrada do catálogo de atividades
+  src/catalog-check.ts                     o que vale para todo catálogo versionado: o meta-esquema, o nome e a versão
+  src/activity-check.ts                    o que é só do catálogo de atividades
+  src/agent-profile-check.ts               o que é só do catálogo de perfis de agente
 ```
 
 Cada esquema:
@@ -100,6 +105,18 @@ Cada versão de uma atividade automática é um arquivo de `activities/`, com o 
 O meta-esquema [`activity-type.schema.json`](./activities/activity-type.schema.json) fixa os campos de cada entrada: `name`, `version`, `title`, `description`, `category` (`request` ou `message`; o envio de mensagem só aceita `message`), `connectionType` (`http` ou `email`), `profile` (o perfil de carga, que vira a fila de tarefas; hoje só `standard`), `safeToRepeat`, `timeoutSeconds`, `heartbeatSeconds`, `retry` (a política de tentativa do Temporal) e os esquemas `input` e `output`, no recorte do [ADR 0035](../../docs/adr/0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md): objeto fechado, até 30 campos, cada um texto, número, sim ou não, data (`format: date`) ou lista de opções (`enum`), sempre com `title`. O membro opcional `contract`, com o valor `operation`, marca a atividade guiada por operação: ela não tem campos próprios (`properties` vazio), porque a entrada, a saída e os erros vêm da operação de contrato importado que o bloco escolheu.
 
 O `validate` confere o meta-esquema e, em cada entrada, o nome do arquivo igual a `<name>.v<version>`, o meta-esquema, o `heartbeatSeconds` menor que o `timeoutSeconds` e os esquemas de entrada e de saída compilando no Ajv estrito.
+
+## Catálogo de perfis de agente
+
+Cada versão de um perfil de agente operador é um arquivo de `agent-profiles/`, com o nome `<nome>.v<n>.json` ([ADR 0067](../../docs/adr/0067-agentes-operadores.md)). O cadastro do agente, no `access`, guarda o perfil e a versão escolhida: versão nova não muda o agente que já existe.
+
+| Perfil                                                         | Lê              | Escreve               | O que faz                                                           |
+| -------------------------------------------------------------- | --------------- | --------------------- | ------------------------------------------------------------------- |
+| [`purpose-triage.v1`](./agent-profiles/purpose-triage.v1.json) | `justification` | `purpose`, `evidence` | Identifica a finalidade de um pedido e cita o trecho que a sustenta |
+
+O meta-esquema [`agent-profile.schema.json`](./agent-profiles/agent-profile.schema.json) fixa os campos: `name`, `version`, `title`, `description`, `capability` (o que o executor sabe fazer; hoje só `extraction`), `objective`, `instructions`, `reads` e `writes` (os dados, por nome lógico, de texto, número, data, escolha ou marcação), `actions` (`contribute`, `request_review` e `complete`) e `returnReasons` (os motivos de devolução). O `quotedFrom` de um dado escrito diz de qual texto lido ele é copiado, letra por letra. A política da etapa liga cada nome lógico a um campo do processo.
+
+O `validate` confere, além do meta-esquema e do nome do arquivo, que cada dado tem um id só no perfil, que a citação sai de um texto de `reads` e que nenhuma versão publicada mudou nem saiu do catálogo. Para isso, o `published.json` guarda o resumo (SHA-256 do valor, sem contar a formatação) de cada versão. Perfil novo ou versão nova: crie o arquivo, rode o `validate` e acrescente a linha que ele mostra. Trocar o resumo de uma versão que já está lá é mudar um perfil publicado: crie a versão seguinte.
 
 ## Casos de conformidade das expressões
 
