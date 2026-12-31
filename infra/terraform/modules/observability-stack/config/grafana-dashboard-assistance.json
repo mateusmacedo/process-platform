@@ -802,6 +802,74 @@
         "w": 12,
         "h": 9
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Explicações de caminho por desfecho",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (desfecho) (count_over_time({service_name=\"assistance\"} |= `\"Name\":\"PathExplanations\"` | json desfecho=\"outcome\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{desfecho}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 22,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 108,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Limitações das explicações",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (sum_over_time({service_name=\"assistance\"} |= `\"Name\":\"PathExplanationLimitations\"` | json codigo=\"code\", total=\"PathExplanationLimitations\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 23,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 108,
+        "w": 12,
+        "h": 9
+      }
     }
   ]
 }

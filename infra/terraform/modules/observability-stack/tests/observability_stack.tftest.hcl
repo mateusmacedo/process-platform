@@ -399,7 +399,7 @@ run "grafana_provisions_a_dashboard_per_domain" {
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "UnkeptFieldVerdicts", "WorkspaceSwitches"]
         REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
-        ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "SuggestionResolutions", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent", "ProviderTurns", "ProviderTurnMillis", "ProviderTokens", "ProviderCostMicros", "ProviderCircuitOpen", "RequestRefusals", "unguaranteedData"]
+        ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "SuggestionResolutions", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent", "ProviderTurns", "ProviderTurnMillis", "ProviderTokens", "ProviderCostMicros", "ProviderCircuitOpen", "RequestRefusals", "unguaranteedData", "PathExplanations", "PathExplanationLimitations"]
       } :
       alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
@@ -428,6 +428,20 @@ run "grafana_provisions_a_dashboard_per_domain" {
       ])
     ])
     error_message = "O painel da operação assistida mostra os pedidos recusados por código e os dados não garantidos das respostas."
+  }
+
+  assert {
+    condition = alltrue([
+      for expr in [
+        "sum by (desfecho) (count_over_time({service_name=\"assistance\"} |= `\"Name\":\"PathExplanations\"` | json desfecho=\"outcome\" [$__auto]))",
+        "sum by (codigo) (sum_over_time({service_name=\"assistance\"} |= `\"Name\":\"PathExplanationLimitations\"` | json codigo=\"code\", total=\"PathExplanationLimitations\" | unwrap total | __error__=`` [$__auto]))",
+      ] :
+      anytrue([
+        for panel in jsondecode(local.grafana_dashboard_json["assistance"]).panels :
+        try(panel.targets[0].expr, "") == expr
+      ])
+    ])
+    error_message = "O painel da operação assistida mostra as explicações de caminho por desfecho e as limitações delas por código."
   }
 
   assert {
