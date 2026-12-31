@@ -870,6 +870,76 @@
         "w": 12,
         "h": 9
       }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Fontes do contexto de preenchimento",
+      "description": "Quantas fontes os pedidos de ajuda para preencher um campo juntaram, por intenção, sem o texto delas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 117,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (intencao) (sum_over_time({service_name=\"assistance\"} |= `\"Name\":\"FillContextSources\"` | json intencao=\"intent\", total=\"FillContextSources\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{intencao}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Dados omitidos do contexto de preenchimento",
+      "description": "Quantos dados ficaram fora do contexto dos pedidos de ajuda para preencher um campo, por intenção.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 117,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (intencao) (sum_over_time({service_name=\"assistance\"} |= `\"Name\":\"FillContextOmittedData\"` | json intencao=\"intent\", total=\"FillContextOmittedData\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{intencao}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
