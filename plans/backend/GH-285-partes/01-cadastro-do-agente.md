@@ -18,12 +18,12 @@ O escopo e os critérios de aceite estão na issue. Aqui ficam a evidência, os 
 
 - [x] 1.1 Conferir a base na revisão de trabalho e escrever o ADR dos agentes: identidade, perfil, política, concessão, executor e a chave do espaço. Pronto quando o ADR está no índice e o que mudou desde 29/12 está no Registro do plano geral.
 - [x] 1.2 Catálogo de perfis em `packages/contracts`, com o perfil de triagem de finalidade na versão 1 e a conferência do projeto. Pronto quando o `validate` do `contracts` passa com exemplos válidos e inválidos.
-- [ ] 1.3 `access`: o agente do espaço (identificador, nome, situação, supervisora, perfil e versão, fornecedor, campos e ações) e a chave `agent_operators`, com os casos de uso de criar, alterar, ler e listar. Pronto quando os testes do núcleo cobrem outro espaço, supervisora que não é membro ativo e perfil que não existe.
-- [ ] 1.4 Rotas, OpenAPI e persistência na tabela do `access`, sem tabela nova. Pronto quando os testes da aplicação passam e o OpenAPI gerado mostra as rotas.
-- [ ] 1.5 BFF: rotas e conferência contra o OpenAPI. Pronto quando o `go test` do BFF passa.
-- [ ] 1.6 Painel: a seção "Agentes" na página do espaço, a chave do recurso, e o agente no diretório com o indicador "IA". Pronto quando os estados têm teste de unidade e o e2e passa contra o OpenAPI.
-- [ ] 1.7 Observabilidade: linha de criação e de alteração, medida de recusas e o painel de acesso. Pronto quando cada sinal tem teste.
-- [ ] 1.8 Documentação: README e `AGENTS.md` do `access`, guia da API do painel e mapa de `docs/`. Pronto quando as checagens de texto passam.
+- [x] 1.3 `access`: o agente do espaço (identificador, nome, situação, supervisora, perfil e versão, fornecedor, campos e ações) e a chave `agent_operators`, com os casos de uso de criar, alterar, ler e listar. Pronto quando os testes do núcleo cobrem outro espaço, supervisora que não é membro ativo e perfil que não existe.
+- [x] 1.4 Rotas, OpenAPI e persistência na tabela do `access`, sem tabela nova. Pronto quando os testes da aplicação passam e o OpenAPI gerado mostra as rotas.
+- [x] 1.5 BFF: rotas e conferência contra o OpenAPI. Pronto quando o `go test` do BFF passa.
+- [x] 1.6 Painel: a seção "Agentes" na página do espaço, a chave do recurso, e o agente no diretório com o indicador "IA". Pronto quando os estados têm teste de unidade e o e2e passa contra o OpenAPI.
+- [x] 1.7 Observabilidade: linha de criação e de alteração, medida de recusas e o painel de acesso. Pronto quando cada sinal tem teste.
+- [x] 1.8 Documentação: README e `AGENTS.md` do `access`, guia da API do painel e mapa de `docs/`. Pronto quando as checagens de texto passam.
 - [ ] 1.9 Checagens locais, PR em rascunho, esteira verde e merge; depois, a conferência pela tela no Floci. Pronto quando a #286 fecha com a prova de cada critério.
 
 ## Riscos e o que conferir
