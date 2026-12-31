@@ -17,6 +17,7 @@ import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
 import dev.processplatform.task.core.domain.model.WorkspaceMember;
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.People;
 import dev.processplatform.task.core.domain.port.out.Tasks;
@@ -46,10 +47,12 @@ public final class AssignTask {
   private static final int MEMBER_LOOKUPS = 4;
 
   public record Command(TaskTarget target, TaskCandidates candidates,
+      Revision read,
       CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(read, "read");
       Objects.requireNonNull(candidates, "candidates");
       Objects.requireNonNull(request, "request");
     }
@@ -78,6 +81,7 @@ public final class AssignTask {
           .chain(() -> TaskWrites.retrying(tasks, target.subject(context),
               () -> TaskLookup
                   .require(tasks, target.workspace(), target.task())
+                  .invoke(task -> task.requireRevision(command.read()))
                   .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
                       task.reassign(command.candidates(),
                           authorship(target, context)),

@@ -57,7 +57,8 @@ class TaskHistoryRecordsTest {
         new TaskReopened(BY_ANA, "blocked", "run_paused", Optional.empty()),
         new TaskSuperseded(BY_ANA, "run_closed"), new TaskClosed(BY_ANA),
         new TaskClaimed(BY_ANA), new TaskUnclaimed(BY_ANA),
-        new TaskAssigned(BY_ANA, List.of("GROUP#g-legal", "ROLE#role-buyers")),
+        new TaskAssigned(BY_ANA, List.of("GROUP#g-legal", "ROLE#role-buyers"),
+            List.of()),
         new TaskExpired(BY_ANA),
         new TaskInherited(BY_ANA, "r-0.token-1", List.of("ANYONE"), 1),
         new TaskPrioritized(BY_ANA, 1));
@@ -103,7 +104,7 @@ class TaskHistoryRecordsTest {
   @Test
   void writesTheOutboxOfEveryFactBeforeTheirHistory() {
     List<Put> puts = saved(new TaskClaimed(BY_ANA),
-        new TaskAssigned(BY_ANA, List.of("PERSON#p-ana")));
+        new TaskAssigned(BY_ANA, List.of("PERSON#p-ana"), List.of()));
 
     assertEquals(List.of("EVENT", "EVENT"),
         List.of(puts.get(2).item().get("sk").s(),

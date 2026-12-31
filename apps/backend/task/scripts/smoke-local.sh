@@ -131,7 +131,7 @@ admin_role="$(body_of "$(request "${access_url}/workspaces/${workspace_id}" -H "
   jq -r '.roles[] | select(.name == "Administrador") | .id')"
 response="$(request "${access_url}/workspaces/${workspace_id}/members/${person_id}" -X PUT -H "${bearer}" \
   -H "Idempotency-Key: smoke-${email}-member" \
-  -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}")"
+  -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}" -H 'If-Match: "0"')"
 expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${response}")" 200
 
 response="$(request "${api_url}/v1/workspaces/${workspace_id}/${resource}" -H "${bearer}")"
@@ -149,11 +149,11 @@ response="$(request "${missing_task}/claims" -X POST -H "${bearer}" -H "Idempote
 expect "assumir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de assumir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 response="$(request "${missing_task}/assignments" -X POST -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-assign" \
-  -H 'Content-Type: application/json' --data '{"candidates":[{"kind":"anyone"}]}')"
+  -H 'Content-Type: application/json' --data '{"candidates":[{"kind":"anyone"}]}' -H 'If-Match: "1"')"
 expect "reatribuir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de reatribuir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 response="$(request "${missing_task}/priority" -X PUT -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-priority" \
-  -H 'Content-Type: application/json' --data '{"priority":1}')"
+  -H 'Content-Type: application/json' --data '{"priority":1}' -H 'If-Match: "1"')"
 expect "priorizar uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de priorizar diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 

@@ -46,9 +46,10 @@ import dev.processplatform.task.core.domain.model.TaskPresentation;
  * ({@code actualOwner}, o ID interno de quem assumiu a tarefa).
  *
  * <p>
- * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
- * com a versão dela e a revisão ficam fora; o estado {@code blocked} já diz
- * que a execução está pausada.
+ * NOTE: sem dado técnico do motor: a ficha da ativação e a pausa da execução
+ * com a versão dela ficam fora; o estado {@code blocked} já diz que a execução
+ * está pausada. A revisão ({@code revision}) é a que volta no
+ * {@code If-Match} de quem muda a tarefa.
  *
  * <p>
  * NOTE: os dados do processo ({@code processData}) só vêm no detalhe da tarefa,
@@ -80,7 +81,7 @@ public record TaskResponse(String taskId, String runId, String cardId,
     @Schema(minimum = "0", maximum = "10") int priority,
     @Schema(enumeration = {
         "active", "completed", "terminated"}) String activityState,
-    @Schema(nullable = true) String actualOwner,
+    @Schema(nullable = true) String actualOwner, long revision,
     @JsonInclude(JsonInclude.Include.NON_NULL) ProcessDataResponse processData,
     @JsonInclude(JsonInclude.Include.NON_NULL) TaskRepetitionResponse repetition) {
 
@@ -224,6 +225,7 @@ public record TaskResponse(String taskId, String runId, String cardId,
         presentation.expectedResult().orElse(null), task.priority().value(),
         task.activityState().value(),
         task.actualOwner().map(PersonId::value).orElse(null),
+        task.revision().value(),
         data.isEmpty() ? null : ProcessDataResponse.of(data),
         form.repetition().map(TaskRepetitionResponse::of).orElse(null));
   }

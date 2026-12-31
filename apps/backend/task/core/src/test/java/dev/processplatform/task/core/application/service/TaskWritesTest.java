@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.Actor;
@@ -91,7 +92,7 @@ class TaskWritesTest {
   }
 
   @Test
-  void aRequestDisputesTheTaskOfItsPath() {
+  void aRequestThatReadAnOlderRevisionLosesTheDisputeOfItsTask() {
     InMemoryTasks tasks = new InMemoryTasks();
     FakeGrants grants = new FakeGrants();
     grants.allow(WORKSPACE, TaskPermission.COMPLETE);
@@ -103,12 +104,12 @@ class TaskWritesTest {
       tasks.put(WORKSPACE, nextRevision(tasks.get(WORKSPACE, TASK)));
     });
 
-    await(new ReleaseTask(grants, tasks, CLOCK)
+    assertFails(Code.PRECONDITION_FAILED, new ReleaseTask(grants, tasks, CLOCK)
         .execute(new ReleaseTask.Command(new TaskTarget(WORKSPACE, TASK),
-            new CommandRequest(new IdempotencyKey("k-1"), "hash-1",
-                "corr-9"))));
+            Revision.unsaved(), new CommandRequest(new IdempotencyKey("k-1"),
+                "hash-1", "corr-9"))));
 
-    assertEquals(List.of(new WriteDispute(SUBJECT, 2, false)),
+    assertEquals(List.of(new WriteDispute(SUBJECT, 2, true)),
         tasks.disputes());
   }
 

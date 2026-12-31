@@ -8,6 +8,7 @@ import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
 import static dev.processplatform.task.core.TaskSamples.assertFails;
 import static dev.processplatform.task.core.TaskSamples.await;
 import static dev.processplatform.task.core.TaskSamples.claimedBy;
+import static dev.processplatform.task.core.TaskSamples.nextRevision;
 import static dev.processplatform.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.HumanTask;
@@ -41,6 +43,7 @@ class ReleaseTaskTest {
 
   private static ReleaseTask.Command release(String key) {
     return new ReleaseTask.Command(new TaskTarget(WORKSPACE, TASK),
+        Revision.unsaved(),
         new CommandRequest(new IdempotencyKey(key), "hash-" + key, "corr-1"));
   }
 
@@ -67,6 +70,14 @@ class ReleaseTaskTest {
 
     await(releaseTask.execute(release("k-1")));
 
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
+  void refusesAStaleRevision() {
+    tasks.put(WORKSPACE, nextRevision(claimedBy(open, ANA)));
+
+    assertFails(Code.PRECONDITION_FAILED, releaseTask.execute(release("k-1")));
     assertEquals(0, tasks.writes());
   }
 

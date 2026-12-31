@@ -9,6 +9,7 @@ import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskPermission;
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
@@ -22,10 +23,12 @@ public final class ReleaseTask {
 
   public static final TaskPermission REQUIRED = TaskPermission.COMPLETE;
 
-  public record Command(TaskTarget target, CommandRequest request) {
+  public record Command(TaskTarget target, Revision read,
+      CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(read, "read");
       Objects.requireNonNull(request, "request");
     }
   }
@@ -50,6 +53,7 @@ public final class ReleaseTask {
       return TaskWrites.retrying(tasks, target.subject(context),
           () -> TaskLookup
               .require(tasks, target.workspace(), target.task())
+              .invoke(task -> task.requireRevision(command.read()))
               .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
                   task.releaseClaim(granted.person(),
                       authorship(target, context)),

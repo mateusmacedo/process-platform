@@ -1,7 +1,9 @@
 package dev.processplatform.task.persistence;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -34,6 +36,7 @@ final class EventBodies {
   private static final String STEP = "step";
   private static final String PRIORITY = "priority";
   private static final String RUN_VERSION = "runVersion";
+  private static final String FORMER_CANDIDATES = "formerCandidates";
 
   private EventBodies() {
   }
@@ -52,8 +55,7 @@ final class EventBodies {
       case TaskClosed closed -> task(closed);
       case TaskClaimed claimed -> task(claimed);
       case TaskUnclaimed unclaimed -> task(unclaimed);
-      case TaskAssigned assigned -> withCandidates(task(assigned),
-          assigned.candidates());
+      case TaskAssigned assigned -> assigned(assigned);
       case TaskPrioritized prioritized -> task(prioritized).put(PRIORITY,
           prioritized.priority());
       case TaskExpired expired -> task(expired);
@@ -95,6 +97,28 @@ final class EventBodies {
     ArrayNode keys = body.putArray("candidates");
     candidates.forEach(keys::add);
     return body;
+  }
+
+  /**
+   * NOTE: {@code formerCandidates} só entra quando havia alguém; a tarefa que
+   * estava sem candidato não leva o campo.
+   */
+  private static ObjectNode assigned(TaskAssigned assigned) {
+    ObjectNode body = withCandidates(task(assigned), assigned.candidates());
+    if (!assigned.formerCandidates().isEmpty()) {
+      ArrayNode former = body.putArray(FORMER_CANDIDATES);
+      assigned.formerCandidates().forEach(former::add);
+    }
+    return body;
+  }
+
+  /** As chaves de quem respondia antes, no corpo gravado da reatribuição. */
+  static List<String> formerCandidatesIn(String body) {
+    List<String> keys = new ArrayList<>();
+    for (JsonNode key : JsonText.read(body).path(FORMER_CANDIDATES)) {
+      keys.add(key.asText());
+    }
+    return keys;
   }
 
   private static ObjectNode superseded(TaskSuperseded superseded) {

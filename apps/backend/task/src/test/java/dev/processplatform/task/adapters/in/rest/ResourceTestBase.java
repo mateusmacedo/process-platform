@@ -124,6 +124,16 @@ abstract class ResourceTestBase {
         Uni.createFrom().failure(new WebApplicationException(404)));
   }
 
+  /** A revisão gravada da tarefa, como o {@code If-Match} a leva. */
+  String revisionOf(String task) {
+    HumanTask stored = tasks.find(WORKSPACE, new TaskId(task)).await()
+        .indefinitely();
+    if (stored == null) {
+      return "0";
+    }
+    return "\"" + stored.revision().value() + "\"";
+  }
+
   /** A mesma tarefa, assumida pela pessoa e gravada de novo. */
   static HumanTask claimedBy(HumanTask task, String someone) {
     return new HumanTask(task.id(), task.workspace(), task.run(),

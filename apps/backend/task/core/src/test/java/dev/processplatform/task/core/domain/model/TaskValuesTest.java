@@ -227,7 +227,7 @@ class TaskValuesTest {
         new TaskFact.TaskSuperseded(AT, "run_closed"),
         new TaskFact.TaskClosed(AT), new TaskFact.TaskClaimed(AT),
         new TaskFact.TaskUnclaimed(AT),
-        new TaskFact.TaskAssigned(AT, List.of("ANYONE")),
+        new TaskFact.TaskAssigned(AT, List.of("ANYONE"), List.of()),
         new TaskFact.TaskExpired(AT),
         new TaskFact.TaskInherited(AT, "r-0.a", List.of("ANYONE"), 5),
         new TaskFact.TaskPrioritized(AT, 1));

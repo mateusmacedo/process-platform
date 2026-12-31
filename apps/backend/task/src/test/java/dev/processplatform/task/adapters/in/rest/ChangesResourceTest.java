@@ -62,7 +62,7 @@ class ChangesResourceTest {
   @BeforeEach
   void startEmpty() {
     changes.clear();
-    grant("tasks:read");
+    grant("tasks:read", "tasks:assign");
   }
 
   private void grant(String... permissions) {

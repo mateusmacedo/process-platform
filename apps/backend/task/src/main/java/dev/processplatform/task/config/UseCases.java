@@ -1,5 +1,6 @@
 package dev.processplatform.task.config;
 
+import dev.processplatform.task.persistence.LoggedHiddenChanges;
 import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import java.util.Map;
 import java.time.Clock;
@@ -23,6 +24,7 @@ import dev.processplatform.task.core.application.service.SendTaskFile;
 import dev.processplatform.task.core.application.service.ViewTask;
 import dev.processplatform.task.core.domain.port.out.Changes;
 import dev.processplatform.task.core.domain.port.out.FieldChecker;
+import dev.processplatform.task.core.domain.port.out.FormerCandidates;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.People;
 import dev.processplatform.task.core.domain.port.out.TaskActivities;
@@ -111,8 +113,10 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  ListChanges listChanges(Grants grants, Changes changes) {
-    return new ListChanges(grants, changes);
+  ListChanges listChanges(Grants grants, Changes changes, Tasks tasks,
+      People people, FormerCandidates formerCandidates) {
+    return new ListChanges(grants, changes, tasks, people, formerCandidates,
+        new LoggedHiddenChanges(MetricLines.ofThisApplication()));
   }
 
   /** NOTE: avalia a regra que mostra cada campo do formulário (ADR 0019). */

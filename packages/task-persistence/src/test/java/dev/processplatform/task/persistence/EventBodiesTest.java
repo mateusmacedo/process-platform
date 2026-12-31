@@ -190,11 +190,22 @@ class EventBodiesTest {
   @Test
   void writesTheKeysOfTheNewCandidates() throws JsonProcessingException {
     assertBody("{'taskId':'r-1.token-1','candidates':['ROLE#role-buyers']}",
-        new TaskAssigned(BY_ANA, List.of("ROLE#role-buyers")));
+        new TaskAssigned(BY_ANA, List.of("ROLE#role-buyers"), List.of()));
     assertBody("{'taskId':'r-1.token-1','candidates':['GROUP#g-legal',"
         + "'PERSON#p-bruno','POSITION#pos-1','UNIT#u-1']}",
         new TaskAssigned(BY_ANA, List.of("GROUP#g-legal", "PERSON#p-bruno",
-            "POSITION#pos-1", "UNIT#u-1")));
+            "POSITION#pos-1", "UNIT#u-1"), List.of()));
+  }
+
+  @Test
+  void writesWhoAnsweredForTheTaskBefore() throws JsonProcessingException {
+    TaskAssigned reassigned = new TaskAssigned(BY_ANA,
+        List.of("PERSON#p-bruno"), List.of("PERSON#p-ana"));
+
+    assertBody("{'taskId':'r-1.token-1','candidates':['PERSON#p-bruno'],"
+        + "'formerCandidates':['PERSON#p-ana']}", reassigned);
+    assertEquals(List.of("PERSON#p-ana"),
+        EventBodies.formerCandidatesIn(EventBodies.of(reassigned)));
   }
 
   @Test

@@ -1,5 +1,8 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.jboss.resteasy.reactive.RestResponse;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -62,6 +65,9 @@ public class TaskClaimsResource {
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa assumida",
+      headers = @Header(name = "ETag",
+          description = "A revisão da tarefa, entre aspas, que volta no If-Match",
+          schema = @Schema(type = SchemaType.STRING)),
       content = @Content(schema = @Schema(implementation = TaskResponse.class)))
   @APIResponse(responseCode = "403",
       description = "Sem a permissão tasks:complete (forbidden) ou sem"
@@ -78,7 +84,8 @@ public class TaskClaimsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
-  public Uni<TaskResponse> claim(@RestPath @NotBlank String workspaceId,
+  public Uni<RestResponse<TaskResponse>> claim(
+      @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
@@ -93,6 +100,9 @@ public class TaskClaimsResource {
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa devolvida",
+      headers = @Header(name = "ETag",
+          description = "A revisão da tarefa, entre aspas, que volta no If-Match",
+          schema = @Schema(type = SchemaType.STRING)),
       content = @Content(schema = @Schema(implementation = TaskResponse.class)))
   @APIResponse(responseCode = "403",
       description = "Sem a permissão tasks:complete (forbidden) ou a tarefa"
@@ -107,18 +117,29 @@ public class TaskClaimsResource {
           + " mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "A tarefa mudou desde a leitura do If-Match"
+          + " (precondition_failed)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428",
+      description = "Falta o If-Match (precondition_required)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/current")
-  public Uni<TaskResponse> release(@RestPath @NotBlank String workspaceId,
+  public Uni<RestResponse<TaskResponse>> release(
+      @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
-          regexp = Commands.KEY_FORMAT) String idempotencyKey) {
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
+      @RestHeader(IfMatch.HEADER) String ifMatch) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     TaskId task = new TaskId(taskId);
     return commands.run(workspace, ReleaseTask.REQUIRED, task,
         idempotencyKey, command -> releaseTask
             .execute(new ReleaseTask.Command(new TaskTarget(workspace, task),
-                command))
+                IfMatch.revision(ifMatch), command))
             .flatMap(replies::task),
         receipt -> replies.task(receipt.result()));
   }

@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.processplatform.task.core.application.service.FindEligibleTasks;
 import dev.processplatform.task.core.application.service.ListTasks;
 import dev.processplatform.task.core.application.service.ViewTask;
@@ -12,6 +14,7 @@ import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.core.HttpHeaders;
 
 /**
  * NOTE: toda resposta com tarefa passa por aqui, que junta a cada uma se quem
@@ -28,17 +31,23 @@ public class TaskReplies {
     this.findEligibleTasks = findEligibleTasks;
   }
 
-  Uni<TaskResponse> task(HumanTask task) {
+  Uni<RestResponse<TaskResponse>> task(HumanTask task) {
     return eligibleAmong(task.workspace(), List.of(task))
-        .map(eligible -> TaskResponse.of(task, eligible.contains(task.id())));
+        .map(eligible -> tagged(
+            TaskResponse.of(task, eligible.contains(task.id()))));
   }
 
   /** A tarefa com os dados do processo que ela mostra. */
-  Uni<TaskResponse> detail(ViewTask.Viewed viewed) {
+  Uni<RestResponse<TaskResponse>> detail(ViewTask.Viewed viewed) {
     HumanTask task = viewed.task();
     return eligibleAmong(task.workspace(), List.of(task))
-        .map(eligible -> TaskResponse.of(task, eligible.contains(task.id()),
-            viewed.data()));
+        .map(eligible -> tagged(TaskResponse.of(task,
+            eligible.contains(task.id()), viewed.data())));
+  }
+
+  private static RestResponse<TaskResponse> tagged(TaskResponse task) {
+    return RestResponse.ResponseBuilder.ok(task)
+        .header(HttpHeaders.ETAG, IfMatch.toEtag(task.revision())).build();
   }
 
   Uni<TasksResponse> page(WorkspaceId workspace, ListTasks.Page page) {

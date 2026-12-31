@@ -10,6 +10,7 @@ import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 import dev.processplatform.task.core.domain.model.TaskPriority;
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
@@ -23,10 +24,12 @@ public final class ChangeTaskPriority {
   public static final TaskPermission REQUIRED = TaskPermission.ASSIGN;
 
   public record Command(TaskTarget target, TaskPriority priority,
+      Revision read,
       CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(read, "read");
       Objects.requireNonNull(priority, "priority");
       Objects.requireNonNull(request, "request");
     }
@@ -52,6 +55,7 @@ public final class ChangeTaskPriority {
       return TaskWrites.retrying(tasks, target.subject(context),
           () -> TaskLookup
               .require(tasks, target.workspace(), target.task())
+              .invoke(task -> task.requireRevision(command.read()))
               .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
                   task.prioritize(command.priority(),
                       authorship(target, context)),
