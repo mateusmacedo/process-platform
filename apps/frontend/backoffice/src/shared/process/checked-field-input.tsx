@@ -57,6 +57,12 @@ const TONES: Readonly<Record<FieldCheckState['status'], string>> = {
   failed: 'text-danger',
 };
 
+/**
+ * WHY: a conferência começa ao sair do campo, muitas vezes no clique em concluir. Sem a linha reservada, o andamento
+ * empurra o botão entre apertar e soltar o mouse, e o clique se perde.
+ */
+const STATUS_LINE = { minHeight: '1.5em' } as const;
+
 export interface CheckedFieldInputProps {
   readonly field: TaskField;
   readonly value: FieldInputValue | undefined;
@@ -111,6 +117,7 @@ export function CheckedFieldInput({
       <output
         id={statusId}
         className={`d-block small ${state ? TONES[state.status] : ''}`}
+        style={check ? STATUS_LINE : undefined}
       >
         {check ? statusText({ check, state }) : ''}
       </output>
