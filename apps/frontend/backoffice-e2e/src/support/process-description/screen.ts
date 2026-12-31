@@ -65,6 +65,8 @@ interface DeliveryParams {
   readonly page: Page;
   readonly assistance: AssistanceWorld;
   readonly parts: readonly D01Part[];
+  /** As partes da rodada anterior, cujo desenho fica no canvas até a nova trazer o primeiro bloco. */
+  readonly previous?: readonly D01Part[];
 }
 
 /** Entrega uma parte por vez e confere, a cada uma, quantos blocos e ligações o canvas mostra. */
@@ -72,15 +74,19 @@ export async function deliverOneByOne({
   page,
   assistance,
   parts,
+  previous = [],
 }: DeliveryParams) {
+  const keptBlocks = previous.filter((part) => part.addsBlock).length;
+  const keptLinks = previous.filter((part) => part.addsConnection).length;
   let blocks = 0;
   let links = 0;
   for (const { part, addsBlock, addsConnection } of parts) {
     await assistance.suggestions.deliver(part);
     blocks += addsBlock ? 1 : 0;
     links += addsConnection ? 1 : 0;
-    await expect(nodes(page)).toHaveCount(blocks);
-    await expect(connections(page)).toHaveCount(links);
+    const drawn = blocks > 0;
+    await expect(nodes(page)).toHaveCount(drawn ? blocks : keptBlocks);
+    await expect(connections(page)).toHaveCount(drawn ? links : keptLinks);
   }
 }
 
@@ -89,7 +95,8 @@ export async function deliverRound({
   page,
   assistance,
   parts,
+  previous,
 }: DeliveryParams) {
-  await deliverOneByOne({ page, assistance, parts });
+  await deliverOneByOne({ page, assistance, parts, previous });
   await assistance.suggestions.finish();
 }
