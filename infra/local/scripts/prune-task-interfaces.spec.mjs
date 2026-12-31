@@ -391,6 +391,7 @@ describe('dockerStore', () => {
       store.replace({ ...replacement, original: '{"antes":true}' }),
     ).toThrow();
     expect(stored(dir)).toBe('{"gravado":"pelo Floci"}');
+    expect(readdirSync(dir)).toEqual([STORE_FILE]);
   });
 
   it('não troca o arquivo quando a cópia falha', () => {
@@ -399,7 +400,9 @@ describe('dockerStore', () => {
     const docker = fakeDocker();
     const store = dockerStore({ run: docker.run, dataDir: dir });
 
-    expect(() => store.replace(replacement)).toThrow();
+    expect(() =>
+      store.replace({ ...replacement, original: '{"antes":true}' }),
+    ).toThrow();
     expect(stored(dir)).toBe('{"antes":true}');
     expect(readdirSync(join(dir, 'backups'))).toEqual([copyName]);
     expect(docker.shellCalls()).toHaveLength(1);
