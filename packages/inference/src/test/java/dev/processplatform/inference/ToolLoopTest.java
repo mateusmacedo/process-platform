@@ -136,6 +136,19 @@ class ToolLoopTest {
   }
 
   @Test
+  void handsOverTheRefusalsThatEndedIt() {
+    bench.inference.scripted.add(turnWith(requested("1", "nope", id("a")),
+        requested("2", "nope", id("b")), requested("3", "nope", id("c"))));
+
+    LoopOutcome outcome = bench.loop(LIMITS).execute(request()).await()
+        .atMost(PATIENCE);
+
+    assertEquals(LoopEnd.REPEATED_REFUSALS, outcome.report().end());
+    assertEquals(List.of("1", "2", "3"), outcome.history().stream()
+        .map(exchange -> exchange.call().callId()).toList());
+  }
+
+  @Test
   void numbersTheTurnFromTheHistoryItReceives() {
     bench.loop(LIMITS).execute(request(new PastTurn(List.of()))).await()
         .atMost(PATIENCE);
