@@ -1,5 +1,11 @@
 /** Os tipos de recurso que o registro de mudanças dos donos avisa, como o `RealtimeChangeData` do BFF. */
-export type RealtimeResourceType = 'board' | 'column' | 'card' | 'run' | 'task';
+export type RealtimeResourceType =
+  | 'board'
+  | 'column'
+  | 'card'
+  | 'run'
+  | 'task'
+  | 'suggestion';
 
 /** Onde o recurso vive: o quadro, o card, a execução e a tarefa, quando cabem. */
 export interface RealtimeScope {
@@ -21,10 +27,10 @@ export interface RealtimeChangeData {
   readonly scope: RealtimeScope;
 }
 
-type ChangeOwner = 'board' | 'run' | 'task';
-type WatchedKind = 'board' | 'card' | 'run' | 'tasks';
+type ChangeOwner = 'board' | 'run' | 'task' | 'assistance';
+type WatchedKind = 'board' | 'card' | 'run' | 'tasks' | 'suggestions';
 
-/** Um recurso que a tela pediu no `resource` da conexão (`board:<id>`, `card:<id>`, `run:<id>` ou `tasks:mine`). */
+/** Um recurso que a tela pediu no `resource` da conexão (`board:<id>`, `card:<id>`, `run:<id>`, `tasks:mine` ou `suggestions`). */
 export interface WatchedResource {
   readonly kind: WatchedKind;
   readonly id: string;
@@ -37,6 +43,7 @@ const OWNERS_OF: Readonly<Record<WatchedKind, readonly ChangeOwner[]>> = {
   card: ['board', 'run', 'task'],
   run: ['run', 'task'],
   tasks: ['task'],
+  suggestions: ['assistance'],
 };
 
 const OWNER_OF_TYPE: Readonly<Record<RealtimeResourceType, ChangeOwner>> = {
@@ -45,7 +52,11 @@ const OWNER_OF_TYPE: Readonly<Record<RealtimeResourceType, ChangeOwner>> = {
   card: 'board',
   run: 'run',
   task: 'task',
+  suggestion: 'assistance',
 };
+
+/** O único recurso pedido sem id: o BFF entrega todo o registro do `assistance` da pessoa. */
+const SUGGESTIONS_RESOURCE = 'suggestions';
 
 function isWatchedKind(kind: string): kind is WatchedKind {
   return WATCHED_KINDS.includes(kind);
@@ -55,6 +66,10 @@ function isWatchedKind(kind: string): kind is WatchedKind {
 export function watchedOf(resources: readonly string[]): WatchedResource[] {
   const watched: WatchedResource[] = [];
   for (const resource of resources) {
+    if (resource === SUGGESTIONS_RESOURCE) {
+      watched.push({ kind: SUGGESTIONS_RESOURCE, id: '' });
+      continue;
+    }
     const separator = resource.indexOf(':');
     const kind = resource.slice(0, separator);
     if (separator > 0 && isWatchedKind(kind)) {
@@ -79,6 +94,7 @@ function scopeMatches({ watched, change }: WatchedChange): boolean {
     case 'run':
       return scope.runId === watched.id;
     case 'tasks':
+    case 'suggestions':
       return true;
   }
 }

@@ -16,6 +16,7 @@ import type {
   AssistanceWorld,
   StoredSettings,
 } from './assistance-world';
+import { SUGGESTION_HANDLERS } from './suggestion-handlers';
 
 const CONTRACT_FILE = {
   path: join(
@@ -129,11 +130,11 @@ const listSuggestions: Handler = ({ world, params }) => {
   return { status: OK, body: { items } };
 };
 
-// NOTE: só as operações que a tela chama; pedir, ler, cancelar e parar uma sugestão entram com a tela delas.
 const HANDLERS: ServiceHandlers<AssistanceWorld> = {
   'get /assistance/settings': readSettings,
   'put /assistance/settings': changeSettings,
   'get /assistance/suggestions': listSuggestions,
+  ...SUGGESTION_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;
