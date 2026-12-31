@@ -10,6 +10,7 @@ import type {
   WorkspaceRecord,
 } from './access-records';
 import { type AccessWorld, PERMISSION_CATALOG } from './access-world';
+import { AGENT_HANDLERS } from './agent-handlers';
 import { groupOf, memberOf } from './directory-rules';
 
 const OK = 200;
@@ -290,6 +291,7 @@ function deleteGroup(request: AccessRequest) {
  * consulta de um membro (`GET /workspaces/{id}/members/{personId}`) é dos serviços de domínio e não passa pelo BFF.
  */
 export const ACCESS_HANDLERS: ServiceHandlers<AccessWorld> = {
+  ...AGENT_HANDLERS,
   'get /me': viewMe,
   'put /me/recent-workspaces/{id}': rememberWorkspace,
   'get /permissions': listPermissions,
