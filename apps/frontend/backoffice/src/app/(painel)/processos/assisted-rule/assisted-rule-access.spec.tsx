@@ -13,8 +13,9 @@ import {
   select,
 } from './assisted-rule-test-kit';
 
+const WRITING = ['processes:create', 'processes:update'];
 const READ_ONLY = PROCESS_PERMISSION_NAMES.filter(
-  (permission) => permission !== 'processes:update',
+  (name) => !WRITING.includes(name),
 );
 
 interface Access {
@@ -59,7 +60,7 @@ describe('assisted rule access', () => {
     expect(command()).toBeNull();
   });
 
-  it('does not even read the switch without processes:update', async () => {
+  it('does not even read the switch for who only reads processes', async () => {
     const readSettings = await openBranch({
       enabled: true,
       permissions: READ_ONLY,

@@ -29,7 +29,8 @@ export type ClientAction =
   | 'invite_person'
   | 'create_workspace'
   | 'create_role'
-  | 'create_card';
+  | 'create_card'
+  | 'verify_rule';
 
 export type AbandonReason = 'closed' | 'navigated' | 'unloaded' | 'failed';
 
@@ -37,6 +38,13 @@ export type WebVitalName = 'LCP' | 'INP' | 'CLS';
 
 /** O que o navegador mede; não vira linha de log no BFF, só medida. */
 export type ClientMeasure =
+  | {
+      readonly kind: 'simulation_verified';
+      readonly route: string;
+      readonly durationMs: number;
+      readonly boundary: 'matched' | 'diverged';
+      readonly origin: 'assisted' | 'manual';
+    }
   | {
       readonly kind: 'web_vital';
       readonly route: string;

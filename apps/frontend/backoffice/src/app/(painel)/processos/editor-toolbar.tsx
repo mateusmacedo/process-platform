@@ -28,8 +28,10 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onDelete: () => void;
   readonly onFitView: () => void;
   readonly onClear: () => void;
-  /** Abre a simulação; o processo com erro não simula, e sem ele (editor sem o serviço) a simulação fica desligada. */
+  /** Abre a simulação; o processo com erro só simula com `simulatesWithErrors`, e sem ele (editor sem o serviço) a simulação fica desligada. */
   readonly onSimulate?: () => void;
+  /** Os erros que há são daqueles que a simulação ajuda a corrigir. */
+  readonly simulatesWithErrors?: boolean;
   /** Abre o histórico do rascunho; sem ele, o botão não aparece. */
   readonly onShowHistory?: () => void;
   /** Abre a impressão, inclusive com o nível vazio, que ela mesma avisa; sem ele, a impressão fica desligada. */
@@ -155,6 +157,7 @@ function canvasActions({
   onFitView,
   onClear,
   onSimulate,
+  simulatesWithErrors = false,
   onShowHistory,
   onPrint,
 }: Readonly<EditorToolbarProps>): ToolbarAction[] {
@@ -175,7 +178,10 @@ function canvasActions({
       label: 'Simular',
       icon: cilMediaPlay,
       onClick: () => onSimulate?.(),
-      disabled: onSimulate === undefined || isEmpty || issueCount.errors > 0,
+      disabled:
+        onSimulate === undefined ||
+        isEmpty ||
+        (issueCount.errors > 0 && !simulatesWithErrors),
     },
     {
       label: 'Ajustar à tela',

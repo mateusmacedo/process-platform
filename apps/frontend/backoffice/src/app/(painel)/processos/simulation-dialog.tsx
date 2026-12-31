@@ -14,6 +14,8 @@ import type {
 } from '@/shared/api/process-simulation-contract';
 import { processStarts } from '@/shared/process/process-starts';
 import { payloadOfText } from './document-payload';
+import type { ProposalUnderTest } from './expectations/expectations-context';
+import { ExpectationsSection } from './expectations/expectations-section';
 import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import type { ProcessDocument } from './model/document';
 import { serializeDocument } from './model/draft';
@@ -112,7 +114,35 @@ export interface SimulationDialogProps {
   readonly simulator: ProcessSimulator;
   /** Os conjuntos de exemplo do processo; sem eles, a janela só simula. */
   readonly samples?: SampleSetService;
+  /** A proposta a comparar com o desenho de agora, antes de aplicar. */
+  readonly proposal?: ProposalUnderTest;
   readonly onClose: () => void;
+}
+
+interface DialogFooterProps {
+  /** Sem ele, não há percurso para recomeçar. */
+  readonly onRestart?: () => void;
+  readonly onClose: () => void;
+}
+
+function DialogFooter({ onRestart, onClose }: Readonly<DialogFooterProps>) {
+  return (
+    <CModalFooter>
+      {onRestart === undefined ? null : (
+        <CButton
+          color="secondary"
+          variant="outline"
+          type="button"
+          onClick={onRestart}
+        >
+          Recomeçar
+        </CButton>
+      )}
+      <CButton color="secondary" type="button" onClick={onClose}>
+        Fechar
+      </CButton>
+    </CModalFooter>
+  );
 }
 
 /**
@@ -124,6 +154,7 @@ export function SimulationDialog({
   document,
   simulator,
   samples,
+  proposal,
   onClose,
 }: Readonly<SimulationDialogProps>) {
   const titleId = useId();
@@ -143,7 +174,6 @@ export function SimulationDialog({
     input: NO_EXAMPLE_DATA,
     choosesStart: choices.length > 0,
   });
-
   function restart() {
     startChoice.reset();
     simulation.restart();
@@ -187,22 +217,16 @@ export function SimulationDialog({
             simulation={simulation}
           />
         )}
+        <ExpectationsSection
+          document={document}
+          simulator={simulator}
+          proposal={proposal}
+        />
       </CModalBody>
-      <CModalFooter>
-        {simulation.choosing ? null : (
-          <CButton
-            color="secondary"
-            variant="outline"
-            type="button"
-            onClick={restart}
-          >
-            Recomeçar
-          </CButton>
-        )}
-        <CButton color="secondary" type="button" onClick={onClose}>
-          Fechar
-        </CButton>
-      </CModalFooter>
+      <DialogFooter
+        onRestart={simulation.choosing ? undefined : restart}
+        onClose={onClose}
+      />
     </CModal>
   );
 }

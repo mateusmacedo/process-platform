@@ -11,6 +11,8 @@ import {
   ASSISTANCE_PROVIDERS,
   type AssistanceSpend,
   PART_KINDS,
+  type ProposedExample,
+  type ProposedExampleValue,
   SUGGESTION_OPERATION_TYPES,
   SUGGESTION_STAGES,
   SUGGESTION_STATUSES,
@@ -18,6 +20,7 @@ import {
   type SuggestionOperation,
   type SuggestionPart,
   type SuggestionPartContent,
+  type SuggestionProposal,
   type SuggestionQuestion,
   type SuggestionState,
   type UnguaranteedData,
@@ -201,6 +204,48 @@ export function toUnguaranteedData(
   return knownItems({ value: unguaranteedData, read: toUnguaranteed });
 }
 
+function toExampleValue(value: unknown): ProposedExampleValue | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { nodeId, dataKey, value: text } = value;
+  return isFilledText(nodeId) &&
+    isFilledText(dataKey) &&
+    typeof text === 'string'
+    ? { nodeId, dataKey, value: text }
+    : null;
+}
+
+function toExample(value: unknown): ProposedExample | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const values = knownItems({ value: value.values, read: toExampleValue });
+  if (values.length === 0) {
+    return null;
+  }
+  const { expectedBranchId } = value;
+  return isFilledText(expectedBranchId)
+    ? { values, expectedBranchId }
+    : { values };
+}
+
+/** Os casos sugeridos de `proposal`; o item fora do contrato fica de fora. */
+export function toExamples(proposal: unknown): readonly ProposedExample[] {
+  if (!isRecord(proposal)) {
+    return [];
+  }
+  return knownItems({ value: proposal.examples, read: toExample });
+}
+
+function proposalOf(proposal: unknown): SuggestionProposal {
+  const unguaranteedData = toUnguaranteedData(proposal);
+  const examples = toExamples(proposal);
+  return examples.length === 0
+    ? { unguaranteedData }
+    : { unguaranteedData, examples };
+}
+
 export function toSuggestionState(value: unknown): SuggestionState | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
     return null;
@@ -253,9 +298,7 @@ export function toSuggestion(value: unknown): SuggestionData | null {
     parts,
     ...toProgress(value),
     ...(failure === undefined ? {} : { failure }),
-    ...(isRecord(proposal)
-      ? { proposal: { unguaranteedData: toUnguaranteedData(proposal) } }
-      : {}),
+    ...(isRecord(proposal) ? { proposal: proposalOf(proposal) } : {}),
   };
 }
 

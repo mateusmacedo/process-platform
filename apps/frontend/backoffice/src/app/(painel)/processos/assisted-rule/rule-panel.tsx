@@ -11,7 +11,7 @@ import { QuestionCard } from '../description/question-card';
 import { failureTextOf } from '../description/suggestion-state';
 import type { AssistedRuleScope } from './assisted-rule-scope';
 import type { RuleTarget } from './model/rule-target';
-import { RuleProposal } from './rule-proposal';
+import { TestableProposal } from './testable-proposal';
 import { UnknownDataNotice } from './unknown-data-notice';
 import { type RuleFlow, useRuleFlow } from './use-rule-flow';
 
@@ -126,10 +126,11 @@ function Progress({ flow }: Readonly<FlowProps>) {
 }
 
 interface AnswerProps extends FlowProps {
-  readonly kind: RuleTarget['kind'];
+  readonly scope: AssistedRuleScope;
+  readonly target: RuleTarget;
 }
 
-function Answer({ flow, kind }: Readonly<AnswerProps>) {
+function Answer({ flow, scope, target }: Readonly<AnswerProps>) {
   const { rule, rounds } = flow;
   const { question } = rounds;
   if (question) {
@@ -145,9 +146,11 @@ function Answer({ flow, kind }: Readonly<AnswerProps>) {
   }
   if (flow.hasProposal && rule) {
     return (
-      <RuleProposal
+      <TestableProposal
         rule={rule}
-        kind={kind}
+        target={target}
+        document={scope.editor.document}
+        examples={flow.examples}
         canApply={flow.canApply}
         lost={flow.lost}
         onApply={() => void flow.apply()}
@@ -225,7 +228,7 @@ export function RulePanel({
       {phase === 'idle' || retryable ? null : (
         <>
           <Progress flow={flow} />
-          <Answer flow={flow} kind={target.kind} />
+          <Answer flow={flow} scope={scope} target={target} />
         </>
       )}
     </section>
