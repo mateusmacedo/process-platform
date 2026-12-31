@@ -13,11 +13,13 @@ O escopo e os critérios de aceite estão na issue. Aqui ficam a evidência, os 
 
 ## Passos
 
-- [ ] 5.1 Levantar o que a resposta da simulação traz (problemas, ramos efetivos e tarefas abertas) e os parâmetros da consulta de candidatos. Pronto quando o levantamento está em `GH-275-levantamento/`.
-- [ ] 5.2 Painel: a tabela de expectativas ao lado do percurso simulado, com os seis casos, e a divergência mostrada como divergência. Pronto quando os seis casos têm teste com "acima de" e com "a partir de".
-- [ ] 5.3 Antes e depois: a diferença só do caso de fronteira, com identificadores, posições, ligações e demais regras conservados, e a distinção entre simular e publicar. Pronto quando o teste compara os dois documentos.
+**Registro (31/12/2026)**: passos 5.1 a 5.3 e 5.5 com teste verde. O 5.4 tem teste no editor inteiro e espera o e2e; o 5.6 tem teste no painel e no BFF e espera a pilha local.
+
+- [x] 5.1 Levantar o que a resposta da simulação traz (problemas, ramos efetivos e tarefas abertas) e os parâmetros da consulta de candidatos. Pronto quando o levantamento está em `GH-275-levantamento/`.
+- [x] 5.2 Painel: a tabela de expectativas ao lado do percurso simulado, com os seis casos, e a divergência mostrada como divergência. Pronto quando os seis casos têm teste com "acima de" e com "a partir de".
+- [x] 5.3 Antes e depois: a diferença só do caso de fronteira, com identificadores, posições, ligações e demais regras conservados, e a distinção entre simular e publicar. Pronto quando o teste compara os dois documentos.
 - [ ] 5.4 Diagnóstico do dado inexistente: localizar a condição, propor Valor, pedir confirmação e repetir a simulação. Pronto quando o caso do `total` tem teste de ponta a ponta.
-- [ ] 5.5 Validade: marcar o resultado como desatualizado quando o desenho muda. Pronto quando a alteração posterior tem teste.
+- [x] 5.5 Validade: marcar o resultado como desatualizado quando o desenho muda. Pronto quando a alteração posterior tem teste.
 - [ ] 5.6 Medida do tempo até a primeira simulação correta e do acerto da fronteira, sem o conteúdo das entradas. Pronto quando a medida aparece na pilha local e tem teste.
 - [ ] 5.7 Checagens locais, PR em rascunho com a comparação visual, as entradas e a trilha da simulação, esteira verde e merge. Pronto quando a #280 fecha com a prova de cada critério.
 

@@ -16,12 +16,14 @@ Os caminhos do painel partem de `apps/frontend/backoffice/src/app/(painel)/proce
 
 ## Passos
 
-- [ ] 4.1 Levantar o que o construtor de condições cobre e o que é expressão avançada, e como o catálogo resolve um dado por identificador, tipo e escopo. Pronto quando o levantamento está em `GH-275-levantamento/` e a lista de operações de regra está fechada.
-- [ ] 4.2 Serviço: as intenções de regra de ramo, regra de campo e ajuste localizado, com a expressão conferida pela `process-cel`. Pronto quando os testes do núcleo cobrem as duas regras do exemplo, a troca do operador as recusas de dado inexistente e de expressão fora do dialeto, e o aviso do dado cuja etapa de origem pode não ter rodado.
-- [ ] 4.3 Painel: a ação nas propriedades do elemento selecionado e "Ver expressão", com os parâmetros editáveis pelo construtor. Pronto quando os estados têm teste de unidade.
-- [ ] 4.4 Valor em dinheiro: interpretar a escrita brasileira e mostrar o número normalizado antes de aplicar. Pronto quando "1.000,00", "mil" e "R$ 1.000" têm teste.
-- [ ] 4.5 Expressão avançada existente: preservar o original e mostrar a limitação. Pronto quando o teste prova que ela não é reescrita.
-- [ ] 4.6 Alteração localizada: o teste compara o documento antes e depois e aceita só a diferença do operador; desfazer e refazer. Pronto quando o teste passa.
+**Registro (31/12/2026)**: passos 4.1 a 4.6 com teste verde (serviço, conformidade da `process-cel` e tela). O e2e (4.7) está escrito e roda na esteira do PR.
+
+- [x] 4.1 Levantar o que o construtor de condições cobre e o que é expressão avançada, e como o catálogo resolve um dado por identificador, tipo e escopo. Pronto quando o levantamento está em `GH-275-levantamento/` e a lista de operações de regra está fechada.
+- [x] 4.2 Serviço: as intenções de regra de ramo, regra de campo e ajuste localizado, com a expressão conferida pela `process-cel`. Pronto quando os testes do núcleo cobrem as duas regras do exemplo, a troca do operador as recusas de dado inexistente e de expressão fora do dialeto, e o aviso do dado cuja etapa de origem pode não ter rodado.
+- [x] 4.3 Painel: a ação nas propriedades do elemento selecionado e "Ver expressão", com os parâmetros editáveis pelo construtor. Pronto quando os estados têm teste de unidade.
+- [x] 4.4 Valor em dinheiro: interpretar a escrita brasileira e mostrar o número normalizado antes de aplicar. Pronto quando "1.000,00", "mil" e "R$ 1.000" têm teste.
+- [x] 4.5 Expressão avançada existente: preservar o original e mostrar a limitação. Pronto quando o teste prova que ela não é reescrita.
+- [x] 4.6 Alteração localizada: o teste compara o documento antes e depois e aceita só a diferença do operador; desfazer e refazer. Pronto quando o teste passa.
 - [ ] 4.7 E2E das duas regras e do ajuste, com as medidas de recusa. Pronto quando o e2e passa contra o OpenAPI.
 - [ ] 4.8 Checagens locais, PR em rascunho, esteira verde e merge. Pronto quando a #279 fecha com a prova de cada critério.
 

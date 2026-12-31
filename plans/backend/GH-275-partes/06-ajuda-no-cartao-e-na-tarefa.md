@@ -15,9 +15,11 @@ O escopo e os critérios de aceite estão na issue. Aqui ficam a evidência, os 
 
 ## Passos
 
-- [ ] 6.1 Levantar o que o `run`, o `task` e o `board` devolvem a cada permissão, e conferir o caso da etapa repetida. Pronto quando o levantamento está em `GH-275-levantamento/` e diz o que dá e o que não dá para provar.
-- [ ] 6.2 Serviço: "Explicar caminho" montado com os registros (versão, regra da versão, dado, saída e referências), sem chamada a modelo, com as limitações explícitas. Pronto quando os testes do núcleo cobrem o pedido de R$ 1.000,00, a falta de `executions:read` e a etapa repetida.
-- [ ] 6.3 Painel: "Explicar caminho" no cartão, com as referências, o que falta e as ações permitidas. Pronto quando os estados têm teste de unidade.
+**Registro (31/12/2026)**: passos 6.1 a 6.3 com teste verde. O 6.4 está em construção; o 6.5 abre o editor no bloco e espera o e2e.
+
+- [x] 6.1 Levantar o que o `run`, o `task` e o `board` devolvem a cada permissão, e conferir o caso da etapa repetida. Pronto quando o levantamento está em `GH-275-levantamento/` e diz o que dá e o que não dá para provar.
+- [x] 6.2 Serviço: "Explicar caminho" montado com os registros (versão, regra da versão, dado, saída e referências), sem chamada a modelo, com as limitações explícitas. Pronto quando os testes do núcleo cobrem o pedido de R$ 1.000,00, a falta de `executions:read` e a etapa repetida.
+- [x] 6.3 Painel: "Explicar caminho" no cartão, com as referências, o que falta e as ações permitidas. Pronto quando os estados têm teste de unidade.
 - [ ] 6.4 Serviço e painel: "Ajudar a preencher", com os trechos usados, o texto anterior, a confirmação da troca e o envio separado; antes do envio, a tela relê as permissões e o estado da tarefa. Pronto quando o teste prova que a tarefa não é enviada e que a mudança de estado é percebida.
 - [ ] 6.5 "Propor ajuste no processo": abrir o rascunho autorizado com a sugestão localizada, pelas partes 3 e 4 quando existirem. Pronto quando o cartão em curso segue na versão dele, com teste.
 - [ ] 6.6 Falhas: instrução maliciosa no texto do cartão, identificador de outro espaço e fonte omitida. Pronto quando cada uma tem teste.
