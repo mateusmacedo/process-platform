@@ -13,3 +13,5 @@ Leia inteiros: `regras-comuns.md`, `../desenho-descrever-processo.md` (seções 
 - Papel e nome acessível nos seletores; relógio falso para os 250 ms; sem `sleep`.
 - Um arquivo do Vitest por chamada, pelo `heavy-run`. Nada de `tsc`, `nx`, build, e2e, commit, `git add` ou subagente. Biome: `~/.claude/bin/heavy-run 'pnpm biome check --write <arquivos>'`.
 - Não toque em código de produção. Retorno em `../retornos/descrever-p4-qa.md`, gravado antes de encerrar.
+- **Muda o retorno do P0b** (entrada 112 do relatório): tarefa ou aprovação nova sem `setAssignee` também sai com `candidates: []` e `pending` `{kind:'assignee', ref, text:''}`.
+- As assinaturas planejadas do P5 (`resolveSuggestion`, `editorChange`, `revisionNumber`) valem para os testes. O ritmo de 250 ms é testado na tela, com relógio falso.
