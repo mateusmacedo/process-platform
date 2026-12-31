@@ -22,6 +22,7 @@ import java.util.Map;
 final class AdjustmentScripts {
 
   private static final String NODE_ID = "nodeId";
+  private static final String VALUE = "value";
 
   private AdjustmentScripts() {
   }
@@ -33,15 +34,15 @@ final class AdjustmentScripts {
                 "b1"),
             SuggestionIntent.EDIT_BRANCH, "set_branch_comparison",
             Map.of(NODE_ID, "n3", "branchId", "b1", "dataNodeId", "n2",
-                "dataKey", "valor", "operator", ">", "value", "1.000")),
+                "dataKey", "valor", "operator", ">", VALUE, "1.000")),
         script(
             when(SuggestionIntent.EDIT_FIELD, "n2", "selection.fieldId", "f3"),
             SuggestionIntent.EDIT_FIELD, "set_field_rule",
             Map.of(NODE_ID, "n2", "fieldId", "f3", "required", true,
-                "dataKey", "urgente", "operator", "==", "value", "true")),
+                "dataKey", "urgente", "operator", "==", VALUE, "true")),
         script(Map.of("intent", SuggestionIntent.EDIT_DEADLINE.value(),
             "selection.nodeId", "n4"), SuggestionIntent.EDIT_DEADLINE,
-            "set_deadline", Map.of(NODE_ID, "n4", "value", "2 days")));
+            "set_deadline", Map.of(NODE_ID, "n4", VALUE, "2 days")));
   }
 
   private static Map<String, String> when(SuggestionIntent intent,

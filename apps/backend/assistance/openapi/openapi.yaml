@@ -645,13 +645,13 @@ paths:
         in: query
         schema:
           type: string
-          pattern: "^[^#\\s\\x00-\\x1F\\x7F]{0,128}$"
+          pattern: "^[^#\\x00-\\x20\\x7F]{0,128}$"
         required: true
       - name: runId
         in: query
         schema:
           type: string
-          pattern: "^[^#\\s\\x00-\\x1F\\x7F]{0,128}$"
+          pattern: "^[^#\\x00-\\x20\\x7F]{0,128}$"
       responses:
         "200":
           description: A explicação do caminho

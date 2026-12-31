@@ -75,7 +75,6 @@ public record Proposal(List<ProposedOperation> operations,
         bypassed, changes, partial, unguaranteed);
   }
 
-  /** A mesma proposta, com os valores já na forma canônica. */
   /** A proposta que diz, quando algum dado ficou de fora, que ficou. */
   Proposal limitedBy(int omitted) {
     if (omitted == 0) {
@@ -89,6 +88,7 @@ public record Proposal(List<ProposedOperation> operations,
         bypassedApprovals, changedSteps, partial, unguaranteedData);
   }
 
+  /** A mesma proposta, com os valores já na forma canônica. */
   Proposal withContents(List<ProposedOperation> canonicalOperations,
       List<ProposedExample> canonicalExamples) {
     return new Proposal(canonicalOperations, openQuestions, canonicalExamples,

@@ -169,9 +169,9 @@ class RequestFillSuggestionTest {
   }
 
   private RequestSuggestion.Ports ports() {
-    return new RequestSuggestion.Ports(scenario.store, scenario.drafts,
-        scenario.store, scenario.store, scenario.store, scenario.openRequests,
-        tasks, cards);
+    return new RequestSuggestion.Ports(scenario.store,
+        new RequestSuggestion.Materials(scenario.drafts, tasks, cards),
+        scenario.store, scenario.store, scenario.store, scenario.openRequests);
   }
 
   private Uni<Suggestion> ask(String fieldId) {
@@ -187,8 +187,9 @@ class RequestFillSuggestionTest {
   }
 
   private void assertRefused(AssistanceError.Code expected, String fieldId) {
+    var asked = ask(fieldId);
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> awaitResult(ask(fieldId)));
+        () -> awaitResult(asked));
 
     assertEquals(expected, error.code());
     assertEquals(0, scenario.store.count());

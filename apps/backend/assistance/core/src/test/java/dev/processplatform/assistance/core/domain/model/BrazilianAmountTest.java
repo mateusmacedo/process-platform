@@ -2,6 +2,7 @@ package dev.processplatform.assistance.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 
@@ -50,5 +51,20 @@ class BrazilianAmountTest {
     String written = BrazilianAmount.inPortuguese(canonical);
 
     assertEquals(Optional.of(canonical), BrazilianAmount.canonical(written));
+  }
+
+  @Test
+  void readsTheScaleWithTheAccentApart() {
+    assertEquals(Optional.of("2000000"),
+        BrazilianAmount.canonical("2 milho\u0303es"));
+    assertTrue(BrazilianAmount.resemblesAmount("2 milho\u0303es"));
+  }
+
+  @Test
+  void refusesALoneScaleOtherThanAThousandAndAnUnknownOne() {
+    assertEquals(Optional.empty(), BrazilianAmount.canonical("milhão"));
+    assertEquals(Optional.empty(), BrazilianAmount.canonical("2 bilhões"));
+    assertEquals(Optional.empty(), BrazilianAmount.canonical(""));
+    assertEquals(Optional.of("1000"), BrazilianAmount.canonical("R$ mil"));
   }
 }

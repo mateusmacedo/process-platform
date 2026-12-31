@@ -64,31 +64,41 @@ public final class RequestSuggestion {
     }
   }
 
+  /** De onde vem o que o modelo lê: o desenho, a tarefa e o cartão. */
+  public record Materials(ProcessDrafts drafts, FillTasks tasks,
+      FillCards cards) {
+
+    public Materials {
+      Objects.requireNonNull(drafts, "drafts");
+      Objects.requireNonNull(tasks, "tasks");
+      Objects.requireNonNull(cards, "cards");
+    }
+  }
+
   /** O que o caso de uso guarda e de quem ele lê, além das permissões. */
-  public record Ports(SettingsStore settings, ProcessDrafts drafts,
+  public record Ports(SettingsStore settings, Materials materials,
       Suggestions suggestions, Spending spending, SuggestionQueue queue,
-      OpenRequestStore openRequests, FillTasks tasks, FillCards cards) {
+      OpenRequestStore openRequests) {
 
     public Ports {
       Objects.requireNonNull(settings, "settings");
-      Objects.requireNonNull(drafts, "drafts");
+      Objects.requireNonNull(materials, "materials");
       Objects.requireNonNull(suggestions, "suggestions");
       Objects.requireNonNull(spending, "spending");
       Objects.requireNonNull(queue, "queue");
       Objects.requireNonNull(openRequests, "openRequests");
-      Objects.requireNonNull(tasks, "tasks");
-      Objects.requireNonNull(cards, "cards");
     }
 
     /** Sem leitores de tarefa e cartão, para quem não pede preenchimento. */
     public Ports(SettingsStore settings, ProcessDrafts drafts,
         Suggestions suggestions, Spending spending, SuggestionQueue queue,
         OpenRequestStore openRequests) {
-      this(settings, drafts, suggestions, spending, queue, openRequests,
+      this(settings, new Materials(drafts,
           (workspace, taskId) -> Uni.createFrom()
               .failure(new UnsupportedOperationException("tasks")),
           (workspace, cardId) -> Uni.createFrom()
-              .failure(new UnsupportedOperationException("cards")));
+              .failure(new UnsupportedOperationException("cards"))),
+          suggestions, spending, queue, openRequests);
     }
   }
 
@@ -162,7 +172,8 @@ public final class RequestSuggestion {
   private Uni<Suggestion> requestedFill(Command command,
       Suggestion.Origin origin, WorkspaceGrants granted, Instant now) {
     FillTarget target = command.request().target().orElseThrow();
-    return answered(ports.tasks().read(command.workspace(), target.taskId()))
+    return answered(
+        ports.materials().tasks().read(command.workspace(), target.taskId()))
         .flatMap(task -> {
           FillTask.Field asked = task.requireFillable(granted.person(),
               target.fieldId(), now);
@@ -179,7 +190,7 @@ public final class RequestSuggestion {
     if (!granted.holds(AssistancePermission.READ_BOARDS)) {
       return Uni.createFrom().item(Optional.<FillCard>empty());
     }
-    return answered(ports.cards().read(workspace, cardId))
+    return answered(ports.materials().cards().read(workspace, cardId))
         .map(Optional::of)
         .onFailure(RequestSuggestion::isHiddenFromThePerson)
         .recoverWithItem(Optional.empty());
@@ -249,7 +260,8 @@ public final class RequestSuggestion {
           : command.editing();
       return Uni.createFrom().item(described);
     }
-    return answered(ports.drafts().read(command.workspace(), base.processId()))
+    return answered(
+        ports.materials().drafts().read(command.workspace(), base.processId()))
         .invoke(draft -> draft.requireRevision(base.draftRevision()))
         .map(draft -> command.editing() == null
             ? draft.design()

@@ -111,8 +111,8 @@ public final class AnswerSuggestion {
       TurnInference inference, SuggestionTools tools, AnswerLimits limits,
       Clock clock, ExpressionEngine dialect) {
     this.stores = Objects.requireNonNull(stores, "stores");
-    this.generation = new SuggestionGeneration(stores.settings(),
-        stores.reservations(), permissions, inference, tools, limits, clock,
+    this.generation = new SuggestionGeneration(stores, permissions, inference,
+        tools, limits, clock,
         dialect);
     this.limits = Objects.requireNonNull(limits, "limits");
     this.clock = Objects.requireNonNull(clock, "clock");

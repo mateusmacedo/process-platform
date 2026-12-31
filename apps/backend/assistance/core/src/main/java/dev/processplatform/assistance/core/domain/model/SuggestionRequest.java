@@ -18,11 +18,13 @@ public record SuggestionRequest(SuggestionIntent intent, String text,
     List<GivenAnswer> answers, SuggestionBase base,
     SuggestionSelection selection, Optional<FillTarget> target) {
 
+  private static final String TARGET = "target";
+
   public SuggestionRequest {
     Objects.requireNonNull(intent, "intent");
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(selection, "selection");
-    Objects.requireNonNull(target, "target");
+    Objects.requireNonNull(target, TARGET);
     boolean fillsAField = intent == SuggestionIntent.FILL_FIELD;
     if (fillsAField && text == null) {
       text = "";
@@ -43,11 +45,11 @@ public record SuggestionRequest(SuggestionIntent intent, String text,
   private static void requireTargetOnlyToFill(boolean fillsAField,
       Optional<FillTarget> target) {
     if (fillsAField && target.isEmpty()) {
-      throw AssistanceError.invalidField("target",
+      throw AssistanceError.invalidField(TARGET,
           "Informe o campo que você quer preencher.");
     }
     if (!fillsAField && target.isPresent()) {
-      throw AssistanceError.invalidField("target",
+      throw AssistanceError.invalidField(TARGET,
           "Só o pedido de preenchimento leva um campo de tarefa.");
     }
   }

@@ -19,6 +19,8 @@ public record PathExplanation(String cardId, Optional<String> runId,
     List<Limitation> limitations, List<LinkedRun> linkedRuns,
     List<Unreadable> unreadable, List<Action> actions) {
 
+  private static final String RUN_ID = "runId";
+
   public enum StatementKind {
     CARD("card"),
     START("start"),
@@ -296,7 +298,7 @@ public record PathExplanation(String cardId, Optional<String> runId,
 
     public LinkedRun {
       Objects.requireNonNull(kind, "kind");
-      Objects.requireNonNull(runId, "runId");
+      Objects.requireNonNull(runId, RUN_ID);
       Objects.requireNonNull(step, "step");
     }
   }
@@ -319,13 +321,13 @@ public record PathExplanation(String cardId, Optional<String> runId,
       Objects.requireNonNull(taskId, "taskId");
       Objects.requireNonNull(processId, "processId");
       Objects.requireNonNull(stepId, "stepId");
-      Objects.requireNonNull(runId, "runId");
+      Objects.requireNonNull(runId, RUN_ID);
     }
   }
 
   public PathExplanation {
     Objects.requireNonNull(cardId, "cardId");
-    Objects.requireNonNull(runId, "runId");
+    Objects.requireNonNull(runId, RUN_ID);
     Objects.requireNonNull(processId, "processId");
     Objects.requireNonNull(processVersion, "processVersion");
     Objects.requireNonNull(generatedAt, "generatedAt");
