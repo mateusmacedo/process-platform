@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,11 +37,8 @@ import dev.processplatform.run.core.domain.model.PendingCheck;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.ResolutionRequest;
 import dev.processplatform.run.core.domain.model.RunFact;
-import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.RunPermission;
 import dev.processplatform.run.core.domain.model.TaskForm;
-import dev.processplatform.run.core.domain.model.WorkspaceId;
-import dev.processplatform.run.core.domain.port.out.CheckReports;
 
 class ResolutionFieldCheckTest {
 
@@ -50,7 +46,7 @@ class ResolutionFieldCheckTest {
   private static final String JUSTIFICATION = "Conferido no cartório.";
   private static final String HIDDEN = "formulario.nunca";
 
-  private static final ExpressionEngine HIDES_THE_RULE = new ExpressionEngine() {
+  static final ExpressionEngine HIDES_THE_RULE = new ExpressionEngine() {
     @Override
     public Evaluation evaluate(String expression, Scope scope) {
       return new Evaluated(!HIDDEN.equals(expression));
@@ -62,29 +58,10 @@ class ResolutionFieldCheckTest {
     }
   };
 
-  private static final class Reports implements CheckReports {
-
-    private final List<String> lines = new ArrayList<>();
-
-    @Override
-    public void refused(WorkspaceId workspace, RunId run, IncidentId incident,
-        int fields) {
-      lines.add("refused " + run.value() + " " + incident.value() + " "
-          + fields);
-    }
-
-    @Override
-    public void overridden(WorkspaceId workspace, RunId run,
-        IncidentId incident, int fields) {
-      lines.add("overridden " + run.value() + " " + incident.value() + " "
-          + fields);
-    }
-  }
-
   private final FakeGrants grants = new FakeGrants();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final FakeFieldChecker checker = new FakeFieldChecker();
-  private final Reports reports = new Reports();
+  private final FakeCheckReports reports = new FakeCheckReports();
   private final RequestResolution requestResolution = new RequestResolution(
       grants, runs, CLOCK, HIDES_THE_RULE,
       new FieldChecks(checker, Duration.ofMillis(200)), reports);
@@ -173,7 +150,7 @@ class ResolutionFieldCheckTest {
     assertEquals(List.of(new RunError.Field("f-b", "recusado f-b")),
         error.fields());
     assertEquals(List.of(), runs.facts());
-    assertEquals(List.of("refused r-1 incident-1 1"), reports.lines);
+    assertEquals(List.of("refused r-1 incident-1 1"), reports.lines());
   }
 
   @Test
@@ -185,7 +162,7 @@ class ResolutionFieldCheckTest {
 
     assertEquals(List.of("f-a"), requested().notChecked());
     assertEquals(Optional.empty(), requested().override());
-    assertEquals(List.of(), reports.lines);
+    assertEquals(List.of(), reports.lines());
     assertEquals(List.of("f-a"), runs.get(WORKSPACE, RUN).incident(INCIDENT)
         .orElseThrow().resolution().orElseThrow().notChecked());
   }
@@ -245,7 +222,7 @@ class ResolutionFieldCheckTest {
     assertEquals(JUSTIFICATION, fact.override().orElseThrow().justification());
     assertEquals(List.of("f-allow", "f-block"), fact.notChecked());
     assertEquals(FakeGrants.ANA.value(), fact.occurrence().actor());
-    assertEquals(List.of("overridden r-1 incident-1 2"), reports.lines);
+    assertEquals(List.of("overridden r-1 incident-1 2"), reports.lines());
   }
 
   @Test
@@ -444,8 +421,11 @@ class ResolutionFieldCheckTest {
   void theConfirmationWithoutVerdictsOfACheckedFieldIsNeverRecorded() {
     openTheIncident(checked("f-a"));
 
+    var run = runs.get(WORKSPACE, RUN);
+    var confirmation = confirm(Map.of("f-a", "1"));
+    var context = bySystem("k-direct");
+
     assertThrows(IllegalStateException.class,
-        () -> runs.get(WORKSPACE, RUN).requestResolution(INCIDENT,
-            confirm(Map.of("f-a", "1")), bySystem("k-direct")));
+        () -> run.requestResolution(INCIDENT, confirmation, context));
   }
 }

@@ -14,6 +14,7 @@ import static dev.processplatform.run.core.RunSamples.simpleForm;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,7 +65,9 @@ class RunIncidentsTest {
   private final InMemoryRunTimeline timeline = new InMemoryRunTimeline();
   private final FakeExecutionEngine engine = new FakeExecutionEngine();
   private final RequestResolution requestResolution = new RequestResolution(
-      grants, runs, CLOCK);
+      grants, runs, CLOCK, ResolutionFieldCheckTest.HIDES_THE_RULE,
+      new FieldChecks(new FakeFieldChecker(), Duration.ofMillis(200)),
+      new FakeCheckReports());
   private final DeliverResolution deliverResolution = new DeliverResolution(
       runs, timeline, engine, CLOCK);
   private final ReportCapacityExpiry reportCapacityExpiry = new ReportCapacityExpiry(
