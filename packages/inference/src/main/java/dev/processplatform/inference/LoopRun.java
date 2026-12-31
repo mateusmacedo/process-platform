@@ -150,7 +150,8 @@ final class LoopRun {
 
   private Uni<LoopOutcome> report(Stop stop) {
     LoopReport report = new LoopReport(stop.end(), lastStatus,
-        stop.gateReason(), turns, answering.reads(), answering.parts(), usage, answering.calls(),
+        stop.gateReason(), turns, answering.reads(), answering.parts(), usage,
+        answering.calls(),
         retryAfter);
     List<ToolExchange> exchanges = history.stream()
         .flatMap(turn -> turn.exchanges().stream()).toList();
