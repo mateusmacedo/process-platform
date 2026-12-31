@@ -11,3 +11,5 @@ Leia também `../retornos/backend-281b1a.md` e `../retornos/qa-281q1.md`.
 `go test` e `go vet` do BFF pelo `heavy-run`; Java, não.
 
 **Retorno**: `../retornos/backend-281b1.md`.
+
+**Acréscimo (entradas 129 e 130)**: `proposeAdjustment` só sai para quem tem `processes:update`: o `ExplainPath` filtra a ação (o teste está no `ExplainPathTest`). Use em `ContractFields`/OpenAPI só o que a rota exige; o `qa` da #280 escreve testes no mesmo serviço ao mesmo tempo, e você não toca em nenhum. O OpenAPI do `assistance` é regravado por quem orquestra.

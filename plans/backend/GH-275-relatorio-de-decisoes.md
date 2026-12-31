@@ -973,7 +973,7 @@ Origem: retornos `backend-279r2` e `qa-279r3`; os testes foram ajustados por que
 - **Medida própria de `advanced_expression`.** **Opções**: (a) criar; (b) usar a contagem de recusas por código que a base já tem. **Escolhida**: b.
 - **Testes da tela do ajuste**: montam a tela inteira, porque o desenho não define as propriedades do componente; a caixa do pedido se chama "Descreva…".
 
-### 128. R4 e R7 da #279, e um defeito que já estava na descrição (31/12/2026, 01:50)
+### 128. R4 e R7 da #279, e um defeito que já estava na descrição (31/12/2026, 00:45)
 
 Origem: retornos `frontend-279r4` e `devops-279r7`; sabotagem do servidor por quem orquestra.
 
@@ -983,7 +983,7 @@ Origem: retornos `frontend-279r4` e `devops-279r7`; sabotagem do servidor por qu
 - **Textos**: `out_of_dialect` diz "A regra proposta não pôde ser escrita na linguagem de expressão do processo."
 - **Painel de observabilidade**: `out_of_dialect` aparece nos gráficos que já agrupam por motivo; dois gráficos novos (pedidos recusados por código e dados não garantidos); nenhum alerta novo, porque recusa de parte e de pedido não têm alerta hoje.
 
-### 129. R4b da #279 e partida da #281 (31/12/2026, 02:25)
+### 129. R4b da #279 e partida da #281 (31/12/2026, 00:58)
 
 Origem: retornos `qa-279r4b` e `backend-281b1a`.
 
@@ -994,7 +994,7 @@ Origem: retornos `qa-279r4b` e `backend-281b1a`.
 - **Linha `path_explained`**: `unsupported` leva a contagem das limitações por código, sem a etapa nem o texto.
 - **Prova com o motor de expressão real**: fica nos testes da aplicação `assistance`, que já tem o `process-cel`; o núcleo usa um substituto da porta e não ganha dependência.
 
-### 130. Tela da #279 montada, dado calculado e testes da #281 (31/12/2026, 03:20)
+### 130. Tela da #279 montada, dado calculado e testes da #281 (31/12/2026, 01:28)
 
 Origem: retornos `frontend-279r5` e `qa-281q1`; conferência de quem orquestra.
 
@@ -1005,3 +1005,13 @@ Origem: retornos `frontend-279r5` e `qa-281q1`; conferência de quem orquestra.
 - **Retomada do ajuste depois de recarregar a página**: não há; o desenho não a pede, e o pedido é curto.
 - **Ajuste dos parâmetros sobre a proposta**: a edição é no construtor, depois de aplicar.
 - **Dado da proposta em "Decidir sozinho"**: aviso antes e botão depois de aplicar, porque marcar antes mudaria o desenho e tornaria a proposta obsoleta.
+
+### 131. Testes da tela do ajuste e contrato da tabela de expectativas (31/12/2026, 01:52)
+
+Origem: retornos `qa-279r6`, `qa-279r6b` e `qa-280t1`.
+
+- **Falha que virava "proposta descartada"**: editar à mão depois de uma falha trocava o motivo pelo aviso de proposta obsoleta, e registrava um desfecho que não houve. Acontecia no ajuste e na descrição (#278, na `main`). Corrigido nos dois: o pedido que terminou sem parte nenhuma não fica obsoleto; com partes, continua ficando.
+- **"Valor interpretado"**: aparece sempre, mesmo quando a pessoa já escreveu o número. **Opções**: esconder quando são iguais (pedido R6b); mostrar sempre (desenho). **Escolhida**: o desenho, porque uma regra única dispensa definir "igual".
+- **Foco na chegada da proposta**: não se move; o anúncio avisa. O pedido R6b dizia o contrário do desenho, que segue a prática de não tirar o foco de quem está digitando. Os dois testes foram acertados por quem orquestra.
+- **Tabela de expectativas**: os seis casos são os da issue #280; a tela se prova pelo editor inteiro; a origem `assisted` começa no aplicar; métrica `ClientSimulationVerified` mais uma linha de log.
+- **e2e do ajuste**: escrito e não rodado na máquina; roda na esteira.
