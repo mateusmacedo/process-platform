@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import dev.processplatform.assistance.core.domain.model.OpenQuestion;
 import dev.processplatform.assistance.core.domain.model.Proposal;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionPart;
@@ -34,7 +35,7 @@ record EvaluationOutcome(String status, List<Map<String, Object>> operations,
     Proposal proposal = answered.proposal();
     return new EvaluationOutcome(ACCEPTED, operationsOf(proposal),
         proposal.openQuestions().stream()
-            .map(question -> question.question()).toList(),
+            .map(OpenQuestion::question).toList(),
         parts.stream().map(SuggestionPart::understanding)
             .filter(Objects::nonNull).filter(text -> !text.isBlank()).toList(),
         proposal.explanation().text(), proposal.explanation().limitations(),

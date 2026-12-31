@@ -28,7 +28,8 @@ require_local_endpoint() {
 }
 
 key_prefix_of() {
-  case "$1" in
+  local provider="$1"
+  case "${provider}" in
     openai) printf 'sk-' ;;
     anthropic) printf 'sk-ant-' ;;
     *) stop 'Informe o fornecedor: openai ou anthropic.' ;;
@@ -36,8 +37,9 @@ key_prefix_of() {
 }
 
 require_secret() {
-  aws_local secretsmanager describe-secret --secret-id "$1" --query Name --output text >/dev/null 2>&1 ||
-    stop "O segredo $1 não respondeu. Suba o Floci e aplique o env data do Terraform."
+  local secret_id="$1"
+  aws_local secretsmanager describe-secret --secret-id "${secret_id}" --query Name --output text >/dev/null 2>&1 ||
+    stop "O segredo ${secret_id} não respondeu. Suba o Floci e aplique o env data do Terraform."
 }
 
 read_key() {
