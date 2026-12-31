@@ -18,15 +18,15 @@ Os caminhos do painel partem de `apps/frontend/backoffice/src/app/(painel)/proce
 
 ## Passos
 
-- [ ] 3.1 Levantar no editor o formato do documento, a alocação de identificadores, as portas e o que conta como propriedade desconhecida. Pronto quando o levantamento está em `GH-275-levantamento/` e a lista de operações de criação está fechada.
-- [ ] 3.2 Serviço: o caso de uso de modelagem para a descrição, com perguntas de lacuna, operações de criação e a origem de cada bloco, respondido pelo adaptador determinístico com uma cópia própria do pedido de referência. Pronto quando os testes do núcleo cobrem a pergunta da alçada, a do destino da recusa e a recusa de bloco fora dos cinco.
-- [ ] 3.3 Painel: "Descrever processo" em "Novo processo", a sequência de perguntas e a prévia com os trechos de origem. Pronto quando os estados da tela têm teste de unidade.
-- [ ] 3.4 Painel: materializar a proposta (identificadores definitivos, portas e organização só do desenho novo) e aplicar num passo só; a aceitação parcial recompõe e revalida o conjunto. Pronto quando desfazer e refazer têm teste que compara o documento.
-- [ ] 3.5 Concorrência e preservação: descarte da resposta obsoleta pela revisão, pelo nível e pelo contador local; propriedade desconhecida preservada ou aplicação bloqueada. Pronto quando a resposta atrasada e as duas abas têm teste.
-- [ ] 3.6 Responsável pendente, resolvido no diretório do espaço. Pronto quando a operação pendente não se aplica e a resolvida, sim, com teste.
-- [ ] 3.7 Criação explícita do rascunho inicial, para validar e simular. Pronto quando nada é gravado antes do comando da pessoa, com teste.
-- [ ] 3.8 E2E do exemplo de referência e das falhas, com o desfecho da sugestão e o resultado da validação registrados pelo painel. Pronto quando o e2e passa contra o OpenAPI.
-- [ ] 3.9 Checagens locais, PR em rascunho com a comparação visual, as entradas e a trilha da simulação, esteira verde e merge. Pronto quando a #278 fecha com a prova de cada critério.
+- [x] 3.1 Levantar no editor o formato do documento, a alocação de identificadores, as portas e o que conta como propriedade desconhecida. Pronto quando o levantamento está em `GH-275-levantamento/` e a lista de operações de criação está fechada.
+- [x] 3.2 Serviço: o caso de uso de modelagem para a descrição, com perguntas de lacuna, operações de criação e a origem de cada bloco, respondido pelo adaptador determinístico com uma cópia própria do pedido de referência. Pronto quando os testes do núcleo cobrem a pergunta da alçada, a do destino da recusa e a recusa de bloco fora dos cinco.
+- [x] 3.3 Painel: "Descrever processo" em "Novo processo", a sequência de perguntas e a prévia com os trechos de origem. Pronto quando os estados da tela têm teste de unidade.
+- [x] 3.4 Painel: materializar a proposta (identificadores definitivos, portas e organização só do desenho novo) e aplicar num passo só; a aceitação parcial recompõe e revalida o conjunto. Pronto quando desfazer e refazer têm teste que compara o documento.
+- [x] 3.5 Concorrência e preservação: descarte da resposta obsoleta pela revisão, pelo nível e pelo contador local; propriedade desconhecida preservada ou aplicação bloqueada. Pronto quando a resposta atrasada e as duas abas têm teste.
+- [x] 3.6 Responsável pendente, resolvido no diretório do espaço. Pronto quando a operação pendente não se aplica e a resolvida, sim, com teste.
+- [x] 3.7 Criação explícita do rascunho inicial, para validar e simular. Pronto quando nada é gravado antes do comando da pessoa, com teste.
+- [x] 3.8 E2E do exemplo de referência e das falhas, com o desfecho da sugestão e o resultado da validação registrados pelo painel. Pronto quando o e2e passa contra o OpenAPI.
+- [ ] 3.9 Checagens locais, PR em rascunho com a comparação visual, as entradas e a trilha da simulação, esteira verde e merge. Pronto quando a #278 fecha com a prova de cada critério. **Situação em 31/12/2026**: na `main` pelo PR #370, esteira verde e Sonar em A; faltam a comparação visual e a trilha, na conferência final no Floci.
 
 ## Riscos e o que conferir
 

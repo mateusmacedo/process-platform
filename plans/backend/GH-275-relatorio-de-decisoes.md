@@ -937,3 +937,48 @@ O gate reprovou por confiabilidade e segurança (nota B), com cobertura de 95,3%
 - **Estado da volta em `ObservedTurnInference`.** **Opções**: (a) campo `volatile`; (b) `AtomicReference`. **Escolhida**: b, a forma que o repositório já usa para o modelo guardado.
 - **`@Singleton` na porta da inferência.** **Opções**: (a) comentar o motivo; (b) `@ApplicationScoped`. **Escolhida**: b, o precedente do repositório: nada exigia o `@Singleton`.
 - **Endereço `http` no smoke do lote.** **Opções**: (a) trocar por `https`, que muda o que o smoke prova; (b) o destino configurável do `smoke-activities.sh`. **Escolhida**: b. O endereço é do ambiente local.
+
+### 125. Desenhos das partes 4 a 7 (#279 a #282) (30/12/2026, 23:15)
+
+Os desenhos estão em [desenho-regras-e-teste.md](./GH-275-levantamento/desenho-regras-e-teste.md) (D1 a D11, M1 a M6) e [desenho-ajuda-e-piloto.md](./GH-275-levantamento/desenho-ajuda-e-piloto.md) (D1 a D13, M1 a M9), com as opções de cada decisão, o que cada uma ganha e perde e a fonte. Adotei todas na recomendada. As que mais pesam:
+
+- **Quem escreve a expressão** (parte 4, D1): o painel grava e o servidor compõe o mesmo texto para conferir no dialeto, com casos de conformidade comuns aos dois. Perde: dois escritores do mesmo texto. **Por quê**: o painel já escreve na edição manual, e a conferência pedida é do servidor.
+- **Dinheiro** (D2): o servidor lê a escrita brasileira. Hoje "1.000" é lido como um. Forma ambígua é recusada, e não adivinhada.
+- **Prazo do bloco** (D6, D7, M2): `editDeadline` e `setDeadline` entram agora, o que quita a pendência da entrada 121, no prazo de atendimento e no da espera.
+- **"Explicar caminho"** (partes 6, D1 e D3): quem monta é o `assistance`, sem modelo e sem recalcular a condição, porque o valor pode não ser o da hora.
+- **Leitura da sugestão de preenchimento** (D8): só a autora ou o autor do pedido, porque o trecho pode ser de tarefa que outra pessoa não vê.
+
+**Para o mantenedor mudar, se quiser**: M1 da parte 6 (enviar ao fornecedor também o título, a descrição e os campos do cartão; a #282 cita só os da tarefa). O desenho prevê os dois, e **o ambiente com dado real só envia o cartão com a autorização dele**. As demais estão nas seções "Só o mantenedor define".
+
+**Pacote**: #277, #279, #280, #281 e #282 num PR só, pela regra das cinco issues. A #277 e a #282 só fecham com a avaliação paga e o piloto, que dependem dele.
+
+### 126. Partida da #279: o que os testes vermelhos fixam (31/12/2026, 00:45)
+
+Origem: retornos `frontend-279c`, `qa-279d` e `qa-279r1`.
+
+- **Expressão avançada lida como simples.** `readPresence` e `readFieldRule` do painel aceitam `formulario.a + formulario.b > 10`. **Opções**: (a) o servidor copiar o leitor frouxo; (b) estreitar o nome do dado nos dois leitores do painel. **Escolhida**: b. **Por quê**: com o leitor frouxo, o ajuste assistido trocaria a expressão que a pessoa escreveu à mão. O caso entra no arquivo de conformidade.
+- **Prazo atual no recorte.** **Opções**: (a) guardar em toda intenção; (b) guardar só no pedido sem seleção, como o desenho (2.3). **Escolhida**: b. O painel tem o documento aberto e mostra o prazo de antes por ele.
+- **Valor com ponto que não é milhar (`1000.5`, `10.00`).** **Opções**: (a) ler como decimal; (b) recusar, e o modelo pergunta. **Escolhida**: b. **Por quê**: em português o ponto é milhar, e adivinhar muda uma alçada em silêncio.
+- **Caso de conformidade com a chave `parecer`.** A validação do `process` o recusou: a chave é reservada ao parecer da aprovação. **Opções**: (a) afrouxar o teste; (b) trocar a chave do caso de campo. **Escolhida**: b, porque o painel nunca escreve esse campo.
+
+### 127. R2 e R3 da #279: ajustes nos testes e escolhas do servidor (31/12/2026, 01:20)
+
+Origem: retornos `backend-279r2` e `qa-279r3`; os testes foram ajustados por quem orquestra, depois da rodada de 175 vermelhos para 10.
+
+- **`1000.50` num teste antigo.** Passou a ser recusado (entrada 126). **Opções**: (a) aceitar o ponto decimal; (b) escrever `1.000,50` no teste. **Escolhida**: b.
+- **Prazo pedido em outro bloco.** **Opções**: (a) motivo `out_of_selection`; (b) `unknown_reference`. **Escolhida**: b. **Por quê**: no ajuste de prazo o recorte só tem o bloco selecionado; o outro bloco nem é conhecido.
+- **Prova do `out_of_dialect` com o motor real.** A chave com espaço para antes, no dado desconhecido, e a palavra reservada também (o catálogo de dados já a recusa). **Opções**: (a) só o substituto do motor; (b) um valor de texto que leva a regra de campo além dos 500 caracteres que a porta fixa (`MAX_FORM_RULE_LENGTH`); no ramo não há limite, nem aqui nem no `process`. **Escolhida**: b, porque é o caso que uma pessoa pode provocar.
+- **Medida por intenção no consumidor.** O teste a exigia; o desenho (seção 6) põe a intenção só na linha. **Escolhida**: a do desenho, sem dimensão nova.
+- **Nome do dado nos leitores do servidor**: estrito, como a entrada 126 manda ao painel.
+- **Medida própria de `advanced_expression`.** **Opções**: (a) criar; (b) usar a contagem de recusas por código que a base já tem. **Escolhida**: b.
+- **Testes da tela do ajuste**: montam a tela inteira, porque o desenho não define as propriedades do componente; a caixa do pedido se chama "Descreva…".
+
+### 128. R4 e R7 da #279, e um defeito que já estava na descrição (31/12/2026, 01:50)
+
+Origem: retornos `frontend-279r4` e `devops-279r7`; sabotagem do servidor por quem orquestra.
+
+- **Condição sobre o resultado de uma atividade sai com o valor entre aspas.** O retorno a trouxe como limite conhecido, e a descrição (#278, na `main`) já tem o mesmo comportamento. **Opções**: (a) registrar o limite; (b) passar ao modelo do painel o catálogo de resultados e as declarações, que o construtor manual já usa. **Escolhida**: b, nos dois lugares, neste PR. **Por quê**: número comparado com texto não funciona em execução, e a pessoa aplicaria uma regra que parece certa.
+- **Sabotagem do servidor**: cinco alterações de propósito, quatro reprovadas pelos testes. A quinta (aceitar `0.500` como quinhentos) passou; ganhou o caso no `BrazilianAmountTest`.
+- **Só o operador, na regra de campo**: reescreve a expressão; o resultado é o mesmo texto com o símbolo trocado, porque ela só é lida quando o construtor a escreveria igual.
+- **Textos**: `out_of_dialect` diz "A regra proposta não pôde ser escrita na linguagem de expressão do processo."
+- **Painel de observabilidade**: `out_of_dialect` aparece nos gráficos que já agrupam por motivo; dois gráficos novos (pedidos recusados por código e dados não garantidos); nenhum alerta novo, porque recusa de parte e de pedido não têm alerta hoje.

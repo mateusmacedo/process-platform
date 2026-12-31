@@ -19,14 +19,14 @@ O escopo e os critérios de aceite estão na issue. Aqui ficam a evidência, os 
 ## Passos
 
 - [ ] 2.1 Receber do mantenedor as chaves, gravadas por ele no Secrets Manager do ambiente, e o teto de gasto da prova. Pronto quando os segredos existem e o teto está no relatório.
-- [ ] 2.2 Casos de avaliação com dados sintéticos: as intenções das partes 3 a 6 e as falhas (instrução embutida, pedido ambíguo e dado inexistente). Pronto quando cada caso tem a saída esperada e roda no adaptador determinístico.
-- [ ] 2.3 Suíte de contrato da porta, na lib de inferência, uma só para todos os adaptadores. Pronto quando ela passa no determinístico.
-- [ ] 2.4 Dependência: o LangChain4j na lib de inferência, só na parte dos adaptadores, com o empacotamento decidido pela evidência (a extensão do Quarkus do BOM ou os módulos puros), os locks e o `gradle/verification-metadata.xml` regenerados. Pronto quando o serviço compila, inclusive no build nativo, e a escolha está no relatório.
-- [ ] 2.5 O adaptador da OpenAI e o da Anthropic, na lib de inferência, atrás da porta, cada um em cima do LangChain4j e especializado para o fornecedor dele, com os estados de recusa, resposta cortada e saída fora do esquema. Pronto quando a suíte de contrato passa nos três adaptadores e nenhum deles fala direto com a API ou com o SDK do fornecedor.
+- [ ] 2.2 Casos de avaliação com dados sintéticos: as intenções das partes 3 a 6 e as falhas (instrução embutida, pedido ambíguo e dado inexistente). Pronto quando cada caso tem a saída esperada e roda no adaptador determinístico. **Situação em 31/12/2026**: prontos os casos da parte 3; os das partes 4 a 6 entram com cada parte.
+- [x] 2.3 Suíte de contrato da porta, na lib de inferência, uma só para todos os adaptadores. Pronto quando ela passa no determinístico.
+- [ ] 2.4 Dependência: o LangChain4j na lib de inferência, só na parte dos adaptadores, com o empacotamento decidido pela evidência (a extensão do Quarkus do BOM ou os módulos puros), os locks e o `gradle/verification-metadata.xml` regenerados. Pronto quando o serviço compila, inclusive no build nativo, e a escolha está no relatório. **Situação em 31/12/2026**: na `main`, com locks, checksums e a escolha no relatório; falta o build nativo.
+- [x] 2.5 O adaptador da OpenAI e o da Anthropic, na lib de inferência, atrás da porta, cada um em cima do LangChain4j e especializado para o fornecedor dele, com os estados de recusa, resposta cortada e saída fora do esquema. Pronto quando a suíte de contrato passa nos três adaptadores e nenhum deles fala direto com a API ou com o SDK do fornecedor.
 - [ ] 2.6 Avaliação dos modelos nos mesmos casos: fidelidade ao contrato, custo e latência, por fornecedor e modelo. Pronto quando a tabela está no relatório, com o gasto total, e o mantenedor escolheu os modelos.
 - [ ] 2.7 Ambiente: build nativo, saída da função do Floci e tempo real de geração. Pronto quando as três medidas estão no Registro.
-- [ ] 2.8 Observabilidade: fornecedor, versão do modelo, tokens, custo e tempo na linha da sugestão; span da chamada, sem conteúdo; medida de erros e limites. Pronto quando cada sinal tem teste.
-- [ ] 2.9 Guia: como entra um fornecedor novo (um adaptador novo sobre a mesma porta, com o módulo dele no LangChain4j) e o que cada fornecedor retém. Pronto quando as checagens de texto passam.
+- [x] 2.8 Observabilidade: fornecedor, versão do modelo, tokens, custo e tempo na linha da sugestão; span da chamada, sem conteúdo; medida de erros e limites. Pronto quando cada sinal tem teste.
+- [x] 2.9 Guia: como entra um fornecedor novo (um adaptador novo sobre a mesma porta, com o módulo dele no LangChain4j) e o que cada fornecedor retém. Pronto quando as checagens de texto passam.
 - [ ] 2.10 Checagens locais, PR em rascunho, esteira verde e merge. Pronto quando a #277 fecha com a prova de cada critério.
 
 ## Riscos e o que conferir

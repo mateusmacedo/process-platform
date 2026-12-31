@@ -32,7 +32,7 @@ O escopo e os critérios de aceite estão na issue. Aqui ficam a evidência, os 
 - [x] 1.8 Painel: cliente da API em `src/shared`, o cartão "Operação assistida" na página do espaço e os estados. Pronto quando os testes de unidade e o e2e, com o serviço simulado contra o OpenAPI, passam.
 - [x] 1.9 Observabilidade: a linha por sugestão, as medidas, o consumidor da fila, o painel e o alerta, pelo guia de recurso novo. Pronto quando cada sinal tem teste e o guia diz onde vê-lo.
 - [x] 1.10 Documentação: README e `AGENTS.md` do serviço, guia da API do painel, ordem de implantação e mapa de `docs/`. Pronto quando as checagens de texto passam.
-- [ ] 1.11 Checagens locais, PR em rascunho, esteira verde e merge; depois, implantação no Floci e conferência pela tela. Pronto quando a #276 fecha com a prova de cada critério.
+- [ ] 1.11 Checagens locais, PR em rascunho, esteira verde e merge; depois, implantação no Floci e conferência pela tela. Pronto quando a #276 fecha com a prova de cada critério. **Situação em 31/12/2026**: na `main` pelo PR #370, esteira verde e Sonar em A; falta a conferência no Floci, uma vez, no fim da entrega.
 
 ## Riscos e o que conferir
 
