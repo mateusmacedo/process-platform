@@ -25,6 +25,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import dev.processplatform.access.adapters.out.persistence.InMemoryGroups;
 import dev.processplatform.access.adapters.out.persistence.InMemoryMemberships;
 import dev.processplatform.access.adapters.out.persistence.InMemoryRoles;
+import dev.processplatform.access.core.domain.model.AgentId;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.GroupKind;
@@ -60,12 +61,29 @@ class PermissionMatrixTest {
   private static final String MEMBER = WORKSPACE + "/members/{personId}";
   private static final String GROUPS = WORKSPACE + "/groups";
   private static final String GROUP = GROUPS + "/{groupId}";
+  private static final String AGENTS = WORKSPACE + "/agents";
+  private static final String AGENT = AGENTS + "/{agentId}";
+  private static final String OPERATORS = WORKSPACE + "/agent-operators";
+  private static final String REGISTRATION = "{\"name\":\"Triador\","
+      + "\"supervisorId\":\"{personId}\","
+      + "\"profile\":{\"name\":\"purpose-triage\",\"version\":1},"
+      + "\"provider\":\"anthropic\",\"reads\":[\"justification\"],"
+      + "\"writes\":[\"purpose\"],\"actions\":[\"contribute\"]}";
   private static final String ROLE = "{\"name\":\"Matriz\","
       + "\"permissions\":[\"boards:read\"]}";
 
   private static final List<Route> MATRIX = List.of(
       Route.get("/me").needs(Requirement.LOGIN),
       Route.get("/permissions").needs(Requirement.LOGIN),
+      Route.get("/agent-profiles").needs(Requirement.LOGIN),
+      Route.get(AGENTS).needs(Requirement.MEMBERSHIP),
+      Route.post(AGENTS).body(REGISTRATION)
+          .needs(Permission.WORKSPACE_MANAGE),
+      Route.get(AGENT).needs(Permission.WORKSPACE_MANAGE),
+      Route.put(AGENT).body(REGISTRATION).needs(Permission.WORKSPACE_MANAGE),
+      Route.get(OPERATORS).needs(Requirement.MEMBERSHIP),
+      Route.put(OPERATORS).body("{\"enabled\":true}")
+          .needs(Permission.WORKSPACE_MANAGE),
       Route.put("/me/recent-workspaces/{id}")
           .needs(Requirement.LOGIN),
       Route.get("/workspaces").needs(Requirement.LOGIN),
@@ -260,7 +278,8 @@ class PermissionMatrixTest {
         DirectoryGroup.create(new GroupId(UUID.randomUUID().toString()),
             GroupKind.GROUP, "Matriz", Set.of(target)))
         .await().indefinitely();
-    return new Scene(workspace, target, targetRole.id(), group.id());
+    AgentId agent = seeds.agent(workspace, target);
+    return new Scene(workspace, target, targetRole.id(), group.id(), agent);
   }
 
   private Role join(WorkspaceId workspace, PersonId person,
@@ -321,7 +340,7 @@ class PermissionMatrixTest {
 
   /** O workspace do caso, a pessoa alvo, o papel e o agrupamento dela. */
   record Scene(WorkspaceId workspace, PersonId target, RoleId targetRole,
-      GroupId targetGroup) {
+      GroupId targetGroup, AgentId targetAgent) {
   }
 
   /**
@@ -391,19 +410,26 @@ class PermissionMatrixTest {
       List<Scene> unknown = new ArrayList<>();
       if (path.contains("{id}")) {
         unknown.add(new Scene(new WorkspaceId(unknownId()), scene.target(),
-            scene.targetRole(), scene.targetGroup()));
+            scene.targetRole(), scene.targetGroup(), scene.targetAgent()));
       }
       if (path.contains("{personId}")) {
         unknown.add(new Scene(scene.workspace(), new PersonId(unknownId()),
-            scene.targetRole(), scene.targetGroup()));
+            scene.targetRole(), scene.targetGroup(), scene.targetAgent()));
       }
       if (path.contains("{roleId}")) {
         unknown.add(new Scene(scene.workspace(), scene.target(),
-            new RoleId(unknownId()), scene.targetGroup()));
+            new RoleId(unknownId()), scene.targetGroup(),
+            scene.targetAgent()));
       }
       if (path.contains("{groupId}")) {
         unknown.add(new Scene(scene.workspace(), scene.target(),
-            scene.targetRole(), new GroupId(unknownId())));
+            scene.targetRole(), new GroupId(unknownId()),
+            scene.targetAgent()));
+      }
+      if (path.contains("{agentId}")) {
+        unknown.add(new Scene(scene.workspace(), scene.target(),
+            scene.targetRole(), scene.targetGroup(),
+            new AgentId(unknownId())));
       }
       return unknown;
     }
@@ -433,13 +459,15 @@ class PermissionMatrixTest {
     Response call(Scene scene) {
       RequestSpecification request = given().queryParams(query);
       if (body != null) {
-        request.contentType(ContentType.JSON).body(body);
+        request.contentType(ContentType.JSON)
+            .body(body.replace("{personId}", scene.target().value()));
       }
       String resolved = path.replace("{id}", scene.workspace().value())
           .replace("{workspaceId}", scene.workspace().value())
           .replace("{groupId}", scene.targetGroup().value())
           .replace("{personId}", scene.target().value())
-          .replace("{roleId}", scene.targetRole().value());
+          .replace("{roleId}", scene.targetRole().value())
+          .replace("{agentId}", scene.targetAgent().value());
       return request.when().request(method, resolved);
     }
 

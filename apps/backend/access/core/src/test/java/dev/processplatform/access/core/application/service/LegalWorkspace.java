@@ -51,6 +51,8 @@ class LegalWorkspace {
   final InMemoryWorkspaces workspaces = new InMemoryWorkspaces(roles);
   final InMemoryGroups groups = new InMemoryGroups();
   final InMemoryMemberships memberships = new InMemoryMemberships(groups);
+  final InMemoryAgents agents = new InMemoryAgents(memberships);
+  final InMemoryAgentOperatorsSettings agentOperators = new InMemoryAgentOperatorsSettings();
   final InMemoryPeople people = new InMemoryPeople();
   final ResolveGrants resolveGrants = new ResolveGrants(workspaces, roles,
       memberships);
@@ -61,6 +63,8 @@ class LegalWorkspace {
     groups.receipts = receipts;
     memberships.receipts = receipts;
     people.receipts = receipts;
+    agents.receipts = receipts;
+    agentOperators.receipts = receipts;
     await(workspaces.create(WORKSPACE, Role.administrator(ADMIN)));
     await(roles.save(ID, Role.create(MANAGER, "Gestor", MANAGER_PERMISSIONS)));
     await(roles.save(ID,

@@ -30,7 +30,8 @@ class RemoveMemberTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final RemoveMember removeMember = new RemoveMember(
-      legal.resolveGrants, legal.memberships, legal.groups, legal.receipts);
+      legal.resolveGrants, legal.memberships, legal.groups, legal.agents,
+      legal.receipts);
 
   @Test
   void removesTheMemberTheDomainAllows() {

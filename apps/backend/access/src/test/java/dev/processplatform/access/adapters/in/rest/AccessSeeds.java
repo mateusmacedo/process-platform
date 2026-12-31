@@ -1,9 +1,16 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import java.util.List;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import dev.processplatform.agent.profiles.ClasspathAgentProfiles;
+import dev.processplatform.access.core.domain.model.AgentRegistration;
+import dev.processplatform.access.core.domain.model.AgentId;
+import dev.processplatform.access.core.domain.model.Agent;
+import dev.processplatform.access.adapters.out.persistence.InMemoryAgentOperatorsSettings;
+import dev.processplatform.access.adapters.out.persistence.InMemoryAgents;
 import dev.processplatform.access.adapters.out.identity.InMemoryIdentityAdministration;
 import dev.processplatform.access.adapters.out.persistence.InMemoryGroups;
 import dev.processplatform.access.adapters.out.persistence.InMemoryMemberships;
@@ -36,17 +43,22 @@ public class AccessSeeds {
   private final InMemoryRoles roles;
   private final InMemoryMemberships memberships;
   private final InMemoryGroups groups;
+  private final InMemoryAgents agents;
+  private final InMemoryAgentOperatorsSettings agentOperators;
 
   AccessSeeds(InMemoryPeople people,
       InMemoryIdentityAdministration identities,
       InMemoryWorkspaces workspaces, InMemoryRoles roles,
-      InMemoryMemberships memberships, InMemoryGroups groups) {
+      InMemoryMemberships memberships, InMemoryGroups groups,
+      InMemoryAgents agents, InMemoryAgentOperatorsSettings agentOperators) {
     this.people = people;
     this.identities = identities;
     this.workspaces = workspaces;
     this.roles = roles;
     this.memberships = memberships;
     this.groups = groups;
+    this.agents = agents;
+    this.agentOperators = agentOperators;
   }
 
   long workspaceRevision(WorkspaceId workspace) {
@@ -63,6 +75,25 @@ public class AccessSeeds {
     return groups.in(workspace).await().indefinitely().stream()
         .filter(stored -> stored.id().value().equals(group))
         .mapToLong(DirectoryGroup::version).findFirst().orElse(0);
+  }
+
+  long agentRevision(WorkspaceId workspace, String agent) {
+    Agent stored = agents.find(workspace, new AgentId(agent)).await()
+        .indefinitely();
+    return stored == null ? 0 : stored.version();
+  }
+
+  long agentOperatorsRevision(WorkspaceId workspace) {
+    return agentOperators.find(workspace).await().indefinitely().version();
+  }
+
+  AgentId agent(WorkspaceId workspace, PersonId supervisor) {
+    Agent seeded = Agent.register(new AgentId(newId()),
+        new AgentRegistration(uniqueName("Agente"), supervisor,
+            "purpose-triage", 1, "anthropic", List.of("justification"),
+            List.of("purpose"), List.of("contribute")),
+        new ClasspathAgentProfiles().find("purpose-triage", 1).orElseThrow());
+    return agents.seed(workspace, seeded).id();
   }
 
   long memberRevision(WorkspaceId workspace, PersonId person) {

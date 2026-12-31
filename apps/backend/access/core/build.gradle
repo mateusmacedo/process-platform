@@ -6,4 +6,5 @@ dependencies {
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
   api project(':idempotency')
+  api project(':agent-profiles')
 }

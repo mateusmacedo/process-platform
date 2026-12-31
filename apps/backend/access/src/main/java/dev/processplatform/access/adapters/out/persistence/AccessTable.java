@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.Agent;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.PersonId;
@@ -41,7 +42,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * papel em {@code ROLE#<id>}, cada membro em {@code MEMBER#<pessoa>}, com os
  * atributos dele, cada agrupamento do diretório em {@code GROUP#<id>}, com as
  * pessoas dele, e a reserva do nome de cada agrupamento em
- * {@code GROUPNAME#<tipo>#<nome normalizado>}. O índice
+ * {@code GROUPNAME#<tipo>#<nome normalizado>}. Cada agente operador fica em
+ * {@code AGENT#<id>}, a reserva do nome dele em
+ * {@code AGENTNAME#<nome normalizado>}, e a chave dos agentes em
+ * {@code AGENT_OPERATORS}. O índice
  * {@code gsi1} responde ao que a partição não responde: todos os workspaces,
  * sob {@code WORKSPACES} e ordenados por {@code NAME#<nome normalizado>#<id>},
  * e os workspaces de uma pessoa, sob {@code PERSON#<id>}.
@@ -67,6 +71,9 @@ final class AccessTable {
   static final String MEMBER_PREFIX = "MEMBER#";
   static final String GROUP_PREFIX = "GROUP#";
   static final String GROUP_NAME_PREFIX = "GROUPNAME#";
+  static final String AGENT_PREFIX = "AGENT#";
+  static final String AGENT_NAME_PREFIX = "AGENTNAME#";
+  static final String AGENT_OPERATORS = "AGENT_OPERATORS";
   static final String DISPUTED = "O registro está sendo alterado; tente de novo";
   private static final String TRANSACTION_CONFLICT = "TransactionConflict";
   static final Expression ABSENT = Expression.builder()
@@ -126,6 +133,10 @@ final class AccessTable {
   static String groupName(DirectoryGroup group) {
     return GROUP_NAME_PREFIX + group.kind().code() + "#"
         + group.normalizedName();
+  }
+
+  static String agentName(Agent agent) {
+    return AGENT_NAME_PREFIX + agent.normalizedName();
   }
 
   static Key key(String partition, String sort) {

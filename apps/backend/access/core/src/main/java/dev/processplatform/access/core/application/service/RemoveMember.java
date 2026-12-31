@@ -6,11 +6,13 @@ import java.util.Objects;
 import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
+import dev.processplatform.access.core.domain.model.Agent;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Grants;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.access.core.domain.port.out.Agents;
 import dev.processplatform.access.core.domain.port.out.Groups;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.idempotency.Receipts;
@@ -19,20 +21,27 @@ import io.smallrye.mutiny.Uni;
 /**
  * Tira a pessoa do workspace e dos agrupamentos dele, de uma vez, e devolve os
  * agrupamentos que ela deixou, já sem ela.
+ *
+ * <p>
+ * NOTE: quem supervisiona um agente não sai até o agente ter outra supervisora.
+ * A recusa lê os agentes depois do vínculo, e a marca de supervisão lida nele
+ * recusa a remoção se a pessoa passar a supervisionar antes da gravação.
  */
 public final class RemoveMember {
 
   private final ResolveGrants resolveGrants;
   private final Memberships memberships;
   private final Groups groups;
+  private final Agents agents;
   private final Receipts receipts;
 
   public RemoveMember(ResolveGrants resolveGrants, Memberships memberships,
-      Groups groups, Receipts receipts) {
+      Groups groups, Agents agents, Receipts receipts) {
     this.resolveGrants = Objects.requireNonNull(resolveGrants,
         "resolveGrants");
     this.memberships = Objects.requireNonNull(memberships, "memberships");
     this.groups = Objects.requireNonNull(groups, "groups");
+    this.agents = Objects.requireNonNull(agents, "agents");
     this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
@@ -49,6 +58,7 @@ public final class RemoveMember {
         () -> removable(actor, workspace, person)
             .invoke(member -> revision.requireMatches(member.version(),
                 "O membro"))
+            .call(this::requireSupervisingNoAgent)
             .flatMap(member -> left(member).flatMap(left -> memberships
                 .remove(member, left, keyed.receipt(null))
                 .replaceWith(left))));
@@ -65,6 +75,24 @@ public final class RemoveMember {
             .ifNull()
             .failWith(() -> AccessError.notFound("Membro não encontrado"))
             .invoke(grants::requireRemovable));
+  }
+
+  private Uni<Void> requireSupervisingNoAgent(Membership member) {
+    return agents.in(member.workspace())
+        .invoke(found -> requireNoneSupervisedBy(member.person(), found))
+        .replaceWithVoid();
+  }
+
+  private static void requireNoneSupervisedBy(PersonId person,
+      List<Agent> found) {
+    List<String> names = found.stream()
+        .filter(agent -> agent.supervisedBy(person)).map(Agent::name).sorted()
+        .toList();
+    if (!names.isEmpty()) {
+      throw AccessError.supervisorInUse("A pessoa supervisiona os agentes: "
+          + String.join(", ", names)
+          + ". Defina outra supervisora antes de removê-la do espaço");
+    }
   }
 
   private Uni<List<DirectoryGroup>> left(Membership member) {

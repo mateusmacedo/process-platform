@@ -8,6 +8,143 @@ components:
       schema:
         type: string
   schemas:
+    AgentOperatorsRequest:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+    AgentOperatorsResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+          format: int64
+    AgentProfileReference:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: integer
+          format: int32
+        title:
+          type: string
+    AgentProfilesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileResponse"
+    AgentRequest:
+      type: object
+      required:
+      - name
+      - supervisorId
+      - profile
+      - provider
+      - reads
+      - writes
+      - actions
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 80
+        supervisorId:
+          type: string
+          pattern: \S
+        profile:
+          $ref: "#/components/schemas/ProfileChoice"
+        provider:
+          type: string
+          pattern: \S
+        reads:
+          type: array
+          items:
+            type: string
+            pattern: \S
+          maxItems: 30
+        writes:
+          type: array
+          items:
+            type: string
+            pattern: \S
+          maxItems: 30
+        actions:
+          type: array
+          items:
+            type: string
+            pattern: \S
+          maxItems: 30
+    AgentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        supervisorStatus:
+          type: string
+        profile:
+          $ref: "#/components/schemas/AgentProfileReference"
+        reads:
+          type: array
+          items:
+            type: string
+        writes:
+          type: array
+          items:
+            type: string
+        actions:
+          type: array
+          items:
+            type: string
+        supervisorId:
+          type: string
+        provider:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    AgentSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        supervisorStatus:
+          type: string
+        profile:
+          $ref: "#/components/schemas/AgentProfileReference"
+        reads:
+          type: array
+          items:
+            type: string
+        writes:
+          type: array
+          items:
+            type: string
+        actions:
+          type: array
+          items:
+            type: string
+    AgentsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentSummaryResponse"
     Detail:
       type: object
       properties:
@@ -279,6 +416,71 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PersonResponse"
+    ProfileChoice:
+      type: object
+      required:
+      - name
+      - version
+      properties:
+        name:
+          type: string
+          pattern: \S
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+    ProfileReadDataResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+    ProfileResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: integer
+          format: int32
+        title:
+          type: string
+        description:
+          type: string
+        objective:
+          type: string
+        capability:
+          type: string
+        reads:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileReadDataResponse"
+        writes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileWrittenDataResponse"
+        actions:
+          type: array
+          items:
+            type: string
+    ProfileWrittenDataResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+        quotedFrom:
+          type: string
     RoleRequest:
       type: object
       required:
@@ -372,6 +574,24 @@ components:
       type: openIdConnect
       description: Authentication
 paths:
+  /agent-profiles:
+    get:
+      responses:
+        "200":
+          description: Todas as versões
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentProfilesResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List Agent Profiles
+      tags:
+      - Agent Profiles Resource
+      security:
+      - SecurityScheme: []
   /me:
     get:
       responses:
@@ -1153,6 +1373,346 @@ paths:
       summary: Delete
       tags:
       - Workspaces Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/agent-operators:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: A chave
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentOperatorsResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View Agent Operators
+      tags:
+      - Workspace Agent Operators Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentOperatorsRequest"
+        required: true
+      responses:
+        "200":
+          description: A chave gravada
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentOperatorsResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave repetida em outro pedido (idempotency_key_reused) ou
+            gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Switch Agent Operators
+      tags:
+      - Workspace Agent Operators Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/agents:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: "Os agentes, em ordem de nome"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentsResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List Agents
+      tags:
+      - Workspace Agents Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+        required: true
+      responses:
+        "201":
+          description: Agente cadastrado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Outro agente do espaço já tem o nome (agent_name_taken), chave\
+            \ repetida em outro pedido (idempotency_key_reused) ou gravação disputada\
+            \ (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create Agent
+      tags:
+      - Workspace Agents Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/agents/{agentId}:
+    get:
+      parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: O cadastro completo
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View Agent
+      tags:
+      - Workspace Agents Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: agentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+        required: true
+      responses:
+        "200":
+          description: Agente alterado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Outro agente do espaço já tem o nome (agent_name_taken), chave\
+            \ repetida em outro pedido (idempotency_key_reused) ou gravação disputada\
+            \ (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Update Agent
+      tags:
+      - Workspace Agents Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/directory-resolutions:

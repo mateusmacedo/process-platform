@@ -1,6 +1,7 @@
 package dev.processplatform.access.core;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
@@ -17,7 +18,9 @@ public final class AccessError extends RuntimeException {
     PRECONDITION_REQUIRED("precondition_required"),
     ALREADY_MEMBER("already_member"),
     ROLE_IN_USE("role_in_use"),
+    SUPERVISOR_IN_USE("supervisor_in_use"),
     GROUP_NAME_TAKEN("group_name_taken"),
+    AGENT_NAME_TAKEN("agent_name_taken"),
     LAST_ADMIN_ROLE("last_admin_role"),
     LAST_PLATFORM_ADMIN("last_platform_admin"),
     PERSON_INACTIVE("person_inactive"),
@@ -39,14 +42,26 @@ public final class AccessError extends RuntimeException {
   }
 
   private final Code code;
+  private final String field;
 
   private AccessError(Code code, String message) {
+    this(code, message, null);
+  }
+
+  private AccessError(Code code, String message, String field) {
     super(message);
     this.code = Objects.requireNonNull(code, "code");
+    this.field = field;
   }
 
   public static AccessError invalidInput(String message) {
     return new AccessError(Code.INVALID_INPUT, message);
+  }
+
+  /** A entrada inválida que aponta o campo recusado do pedido. */
+  public static AccessError invalidField(String field, String message) {
+    Objects.requireNonNull(field, "field");
+    return new AccessError(Code.INVALID_INPUT, message, field);
   }
 
   public static AccessError forbidden(String message) {
@@ -77,8 +92,16 @@ public final class AccessError extends RuntimeException {
     return new AccessError(Code.ROLE_IN_USE, message);
   }
 
+  public static AccessError supervisorInUse(String message) {
+    return new AccessError(Code.SUPERVISOR_IN_USE, message);
+  }
+
   public static AccessError groupNameTaken(String message) {
     return new AccessError(Code.GROUP_NAME_TAKEN, message);
+  }
+
+  public static AccessError agentNameTaken(String message) {
+    return new AccessError(Code.AGENT_NAME_TAKEN, message);
   }
 
   public static AccessError lastAdminRole(String message) {
@@ -115,5 +138,9 @@ public final class AccessError extends RuntimeException {
 
   public Code code() {
     return code;
+  }
+
+  public Optional<String> field() {
+    return Optional.ofNullable(field);
   }
 }

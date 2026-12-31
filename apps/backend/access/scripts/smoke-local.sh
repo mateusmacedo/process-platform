@@ -161,6 +161,13 @@ if_match_of() {
   printf 'If-Match: "%s"' "$(jq -r "${filter}" "${body}")"
 }
 
+agent_registration() {
+  local name="$1" supervisor="$2"
+  jq -nc --arg name "${name}" --arg supervisor "${supervisor}" '{name: $name, supervisorId: $supervisor,
+    profile: {name: "purpose-triage", version: 1}, provider: "anthropic",
+    reads: ["justification"], writes: ["purpose", "evidence"], actions: ["contribute"]}'
+}
+
 # NOTE: quem ainda não participa do espaço não tem registro, e a revisão dele é "0".
 member_if_match() {
   local path="$1"
@@ -499,6 +506,35 @@ expect "atributo fora do formato responde 400" \
 expect "o membro traz o agrupamento e o atributo" \
   "$(authorized GET "/workspaces/${workspace_id}/members/${person_id}" >/dev/null
   jq -r '"\(.groups[0].kind) \(.groups[0].id) \(.attributes.regiao)"' "${body}")" "group ${group_id} Sul"
+
+agents="/workspaces/${workspace_id}/agents"
+expect "o catálogo de perfis de agente responde 200" "$(authorized GET /agent-profiles)" 200
+expect "o catálogo traz a triagem de finalidade" "$(jq -r '.items[0].name' "${body}")" purpose-triage
+expect "cadastrar o agente responde 201" \
+  "$(send_json POST "${agents}" agent "$(agent_registration Triador "${person_id}")")" 201
+agent_id="$(jq -r .id "${body}")"
+expect "o agente nasce ativo, com a supervisora ativa" "$(jq -r '"\(.status) \(.supervisorStatus)"' "${body}")" \
+  "active active"
+expect "repetir o nome do agente responde 409" \
+  "$(send_json POST "${agents}" agent-same-name "$(agent_registration TRIADOR "${person_id}")")" 409
+expect "o 409 do nome repetido é agent_name_taken" "$(error_code)" agent_name_taken
+expect "remover quem supervisiona o agente responde 409" \
+  "$(write DELETE "/workspaces/${workspace_id}/members/${person_id}" supervisor-removal -H "$(member_if_match "/workspaces/${workspace_id}/members/${person_id}")")" 409
+expect "o 409 da supervisora é supervisor_in_use" "$(error_code)" supervisor_in_use
+expect "alterar o agente e a supervisora responde 200" \
+  "$(send_json PUT "${agents}/${agent_id}" agent-edit "$(agent_registration Revisor "${invited_id}")" -H 'If-Match: "1"')" 200
+expect "alterar o agente com a revisão velha responde 412" \
+  "$(send_json PUT "${agents}/${agent_id}" agent-stale "$(agent_registration Triador "${invited_id}")" -H 'If-Match: "1"')" 412
+expect "quem só participa lista os agentes" "$(authorized_as "${invited_token}" GET "${agents}")" 200
+expect "a lista traz o agente e a situação da supervisora" \
+  "$(jq -r '.items[] | "\(.name) \(.supervisorStatus)"' "${body}")" "Revisor active"
+expect "quem só participa não vê o cadastro completo" \
+  "$(authorized_as "${invited_token}" GET "${agents}/${agent_id}")" 403
+expect "a chave dos agentes nasce desligada" \
+  "$(authorized GET "/workspaces/${workspace_id}/agent-operators" >/dev/null
+  jq -r '"\(.enabled) \(.revision)"' "${body}")" "false 0"
+expect "ligar os agentes do espaço responde 200" \
+  "$(send_json PUT "/workspaces/${workspace_id}/agent-operators" agent-operators '{"enabled":true}' -H 'If-Match: "0"')" 200
 
 expect "remover membro responde 204" "$(write DELETE "/workspaces/${workspace_id}/members/${person_id}" member-removal -H "$(member_if_match "/workspaces/${workspace_id}/members/${person_id}")")" 204
 expect "quem saiu do workspace saiu do agrupamento" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null

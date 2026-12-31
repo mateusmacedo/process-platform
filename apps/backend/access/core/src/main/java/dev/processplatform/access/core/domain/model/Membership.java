@@ -13,10 +13,13 @@ import dev.processplatform.access.core.AccessError;
  * convidada; ela continua gravada depois que o vínculo vira ativo.
  * {@code attributes} são os do diretório do workspace: não dão permissão, e
  * trocar os papéis ou ativar o vínculo não mexe neles.
+ * {@code supervisionMark} muda quando a pessoa passa a supervisionar um agente,
+ * sem mudar a {@code version}, e é o que impede remover quem passou a
+ * supervisionar depois da leitura; {@code null} em quem não foi marcado.
  */
 public record Membership(WorkspaceId workspace, PersonId person,
     Set<RoleId> roles, long version, MembershipStatus status,
-    Instant invitedAt, MemberAttributes attributes) {
+    Instant invitedAt, MemberAttributes attributes, String supervisionMark) {
 
   private static final long UNSAVED = 0;
 
@@ -33,6 +36,13 @@ public record Membership(WorkspaceId workspace, PersonId person,
       Objects.requireNonNull(invitedAt, "invitedAt");
     }
     roles = Set.copyOf(roles);
+  }
+
+  public Membership(WorkspaceId workspace, PersonId person, Set<RoleId> roles,
+      long version, MembershipStatus status, Instant invitedAt,
+      MemberAttributes attributes) {
+    this(workspace, person, roles, version, status, invitedAt, attributes,
+        null);
   }
 
   public Membership(WorkspaceId workspace, PersonId person, Set<RoleId> roles,
@@ -54,22 +64,22 @@ public record Membership(WorkspaceId workspace, PersonId person,
 
   public Membership withRoles(Set<RoleId> newRoles) {
     return new Membership(workspace, person, newRoles, version, status,
-        invitedAt, attributes);
+        invitedAt, attributes, supervisionMark);
   }
 
   public Membership withAttributes(MemberAttributes newAttributes) {
     return new Membership(workspace, person, roles, version, status,
-        invitedAt, newAttributes);
+        invitedAt, newAttributes, supervisionMark);
   }
 
   public Membership activated() {
     return new Membership(workspace, person, roles, version,
-        MembershipStatus.ACTIVE, invitedAt, attributes);
+        MembershipStatus.ACTIVE, invitedAt, attributes, supervisionMark);
   }
 
   public Membership savedAs(long newVersion) {
     return new Membership(workspace, person, roles, newVersion, status,
-        invitedAt, attributes);
+        invitedAt, attributes, supervisionMark);
   }
 
   public boolean pending() {

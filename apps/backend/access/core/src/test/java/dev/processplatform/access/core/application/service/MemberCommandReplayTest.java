@@ -102,7 +102,7 @@ class MemberCommandReplayTest {
   void repeatsTheRemovalInsteadOfNotFound() {
     legal.join(CAIO, READER);
     RemoveMember remove = new RemoveMember(legal.resolveGrants,
-        legal.memberships, legal.groups, legal.receipts);
+        legal.memberships, legal.groups, legal.agents, legal.receipts);
     answered(
         remove.execute(actor(BIA), ID, CAIO, legal.memberRevision(CAIO), KEY));
 

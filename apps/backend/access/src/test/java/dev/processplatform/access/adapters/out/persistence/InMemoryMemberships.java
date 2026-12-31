@@ -1,5 +1,7 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import java.util.UUID;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -80,11 +82,34 @@ public class InMemoryMemberships implements Memberships {
     return Uni.createFrom().item(() -> {
       stored.compute(keyOf(membership), (key, current) -> {
         requireCurrentVersion(current, membership);
+        requireUnchangedMark(current, membership);
         return null;
       });
       left.forEach(group -> groups.write(membership.workspace(), group));
       return null;
     });
+  }
+
+  /** A marca que o cadastro de um agente deixa no vínculo da supervisora. */
+  public void markSupervisor(WorkspaceId workspace, PersonId person) {
+    stored.compute(new Key(workspace, person), (key, member) -> {
+      if (member == null || member.pending()) {
+        throw AccessError.invalidField("supervisorId",
+            "A supervisora precisa ser membro ativo do espaço");
+      }
+      return new Membership(member.workspace(), member.person(),
+          member.roles(), member.version(), member.status(),
+          member.invitedAt(), member.attributes(),
+          UUID.randomUUID().toString());
+    });
+  }
+
+  private static void requireUnchangedMark(Membership current,
+      Membership membership) {
+    if (!Objects.equals(current.supervisionMark(),
+        membership.supervisionMark())) {
+      throw AccessError.preconditionFailed("O membro mudou desde a leitura");
+    }
   }
 
   private static long requireCurrentVersion(Membership current,

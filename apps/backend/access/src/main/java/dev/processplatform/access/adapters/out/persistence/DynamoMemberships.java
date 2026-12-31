@@ -1,5 +1,7 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
+import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.document.EnhancedDocument;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
@@ -28,6 +31,7 @@ import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactDeleteItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactUpdateItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactWriteItemsEnhancedRequest;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
@@ -116,12 +120,30 @@ public class DynamoMemberships implements Memberships {
     request.addDeleteItem(memberships, TransactDeleteItemEnhancedRequest
         .builder()
         .key(MembershipItem.key(membership.workspace(), membership.person()))
-        .conditionExpression(AccessTable.versionIs(membership.version()))
+        .conditionExpression(unchangedSinceRead(membership))
         .build());
     for (DirectoryGroup group : left) {
       request.addPutItem(groups,
           GroupItem.of(membership.workspace(), group));
     }
+  }
+
+  // WHY: além da versão, a remoção confere a marca de supervisão lida antes dos
+  // agentes, para recusar quem passou a supervisionar entre a leitura e a
+  // gravação.
+  private static Expression unchangedSinceRead(Membership membership) {
+    Expression version = AccessTable.versionIs(membership.version());
+    Map<String, AttributeValue> values = new HashMap<>(
+        version.expressionValues());
+    String mark = " AND attribute_not_exists(supervisionMark)";
+    if (membership.supervisionMark() != null) {
+      mark = " AND supervisionMark = :mark";
+      values.put(":mark",
+          AttributeValue.fromS(membership.supervisionMark()));
+    }
+    return Expression.builder().expression(version.expression() + mark)
+        .expressionNames(version.expressionNames()).expressionValues(values)
+        .build();
   }
 
   @Override

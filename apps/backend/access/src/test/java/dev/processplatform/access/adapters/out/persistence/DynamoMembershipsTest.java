@@ -194,7 +194,9 @@ class DynamoMembershipsTest {
     assertEquals(2, sent.size());
     Delete member = sent.getFirst().delete();
     assertEquals(AttributeValue.fromS("MEMBER#p-ana"), member.key().get("sk"));
-    assertEquals("#version = :version", member.conditionExpression());
+    assertEquals(
+        "#version = :version AND attribute_not_exists(supervisionMark)",
+        member.conditionExpression());
     assertEquals("2", member.expressionAttributeValues().get(":version").n());
   }
 

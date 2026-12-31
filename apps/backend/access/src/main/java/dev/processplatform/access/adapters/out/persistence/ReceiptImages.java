@@ -1,6 +1,7 @@
 package dev.processplatform.access.adapters.out.persistence;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,13 @@ import java.util.stream.Collectors;
 import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
 import dev.processplatform.access.core.application.service.WorkspaceAccess;
 import dev.processplatform.access.core.application.service.WorkspaceMember;
+import dev.processplatform.access.core.domain.model.Agent;
+import dev.processplatform.access.core.domain.model.AgentId;
+import dev.processplatform.access.core.domain.model.AgentOperators;
+import dev.processplatform.access.core.domain.model.AgentProfileChoice;
+import dev.processplatform.access.core.domain.model.AgentScope;
+import dev.processplatform.access.core.domain.model.AgentStatus;
+import dev.processplatform.access.core.domain.model.ModelProvider;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.GroupKind;
@@ -25,6 +33,7 @@ import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.Workspace;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.agent.profiles.domain.model.AgentAction;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
@@ -50,6 +59,8 @@ final class ReceiptImages {
   private static final String GROUP = "group";
   private static final String MEMBER = "member";
   private static final String CHANGED_MEMBER = "changed-member";
+  private static final String AGENT = "agent";
+  private static final String AGENT_OPERATORS = "agent-operators";
 
   record Image(String format, Map<String, AttributeValue> fields) {
   }
@@ -67,6 +78,9 @@ final class ReceiptImages {
       case WorkspaceMember member -> new Image(MEMBER, member(member));
       case ChangeMemberAttributes.Changed changed ->
         new Image(CHANGED_MEMBER, changedMember(changed));
+      case Agent agent -> new Image(AGENT, agent(agent));
+      case AgentOperators settings ->
+        new Image(AGENT_OPERATORS, agentOperators(settings));
       default -> throw new IllegalStateException(
           "Resultado sem formato de recibo: " + result.getClass().getName());
     };
@@ -92,6 +106,8 @@ final class ReceiptImages {
       case GROUP -> toGroup(fields);
       case MEMBER -> toMember(fields);
       case CHANGED_MEMBER -> toChangedMember(fields);
+      case AGENT -> toAgent(fields);
+      case AGENT_OPERATORS -> toAgentOperators(fields);
       default -> throw new IllegalStateException(
           "Formato de recibo desconhecido: " + format);
     };
@@ -222,6 +238,68 @@ final class ReceiptImages {
       Map<String, AttributeValue> fields) {
     return new ChangeMemberAttributes.Changed(toMember(fields),
         set(fields, "changedKeys", Function.identity()));
+  }
+
+  private static Map<String, AttributeValue> agent(Agent agent) {
+    Map<String, AttributeValue> fields = new HashMap<>();
+    fields.put("id", text(agent.id().value()));
+    fields.put("name", text(agent.name()));
+    fields.put("supervisorId", text(agent.supervisor().value()));
+    fields.put("profileName", text(agent.profile().name()));
+    fields.put("profileVersion", number(agent.profile().version()));
+    fields.put("profileTitle", text(agent.profile().title()));
+    fields.put("provider", text(agent.provider().code()));
+    fields.put("reads", list(agent.reads()));
+    fields.put("writes", list(agent.writes()));
+    fields.put("actions",
+        list(agent.actions().stream().map(AgentAction::code).toList()));
+    fields.put("status", text(agent.status().code()));
+    fields.put(REVISION, number(agent.version()));
+    return fields;
+  }
+
+  private static Agent toAgent(Map<String, AttributeValue> fields) {
+    AgentProfileChoice profile = new AgentProfileChoice(
+        read(fields, "profileName"),
+        Integer.parseInt(required(fields, "profileVersion").n()),
+        read(fields, "profileTitle"));
+    AgentScope scope = new AgentScope(ordered(fields, "reads"),
+        ordered(fields, "writes"),
+        ordered(fields, "actions").stream().map(ReceiptImages::action)
+            .toList());
+    return new Agent(new AgentId(read(fields, "id")), read(fields, "name"),
+        new PersonId(read(fields, "supervisorId")), profile,
+        ModelProvider.fromCode(read(fields, "provider")), scope,
+        AgentStatus.fromCode(read(fields, "status")), revision(fields));
+  }
+
+  private static AgentAction action(String code) {
+    return Arrays.stream(AgentAction.values())
+        .filter(action -> action.code().equals(code)).findFirst()
+        .orElseThrow(() -> new IllegalStateException(
+            "Ação desconhecida no recibo: " + code));
+  }
+
+  private static Map<String, AttributeValue> agentOperators(
+      AgentOperators settings) {
+    return Map.of("enabled", AttributeValue.fromBool(settings.enabled()),
+        REVISION, number(settings.version()));
+  }
+
+  private static AgentOperators toAgentOperators(
+      Map<String, AttributeValue> fields) {
+    return new AgentOperators(required(fields, "enabled").bool(),
+        revision(fields));
+  }
+
+  private static AttributeValue list(List<String> values) {
+    return AttributeValue
+        .fromL(values.stream().map(ReceiptImages::text).toList());
+  }
+
+  private static List<String> ordered(Map<String, AttributeValue> fields,
+      String name) {
+    return required(fields, name).l().stream().map(AttributeValue::s).toList();
   }
 
   private static AttributeValue number(long value) {
