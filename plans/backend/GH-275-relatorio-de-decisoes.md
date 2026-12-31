@@ -1141,3 +1141,12 @@ Origem: `Verificar (java)` do PR #371, `InterpreterWorkflowPauseTest:365`, 1 fal
 - **Escolhida**: um item por vez. **Prova**: com um atraso forçado de 400 ms, o teste falha sem a trava e passa com ela; `run-worker` inteiro verde.
 
 **Achado à parte**: a meta de cobertura por projeto (`jacocoTestCoverageVerification`) reprova na esteira em `assistance`, `assistance-consumer`, `inference-langchain4j` e `idempotency`, e o job não acusa: a tarefa roda depois do teste e o Nx não conta a falha dela. Quem barra o merge é a cobertura do Sonar. Levar no relato.
+
+### 145. Os 32 achados do Sonar no pacote 2 (31/12/2026, 06:04)
+
+Origem: job `Análise` do PR #371. Portão, as quatro notas, cobertura nova (93,5%) e duplicação já estavam dentro da meta; os achados eram de manutenção, nenhum de segurança nem de defeito. Todos corrigidos no código, nenhum marcado.
+
+- **Construtor com parâmetros demais** (`ExplainPath`, `SuggestionGeneration`, `UseCases`): **opções** um registro para cada grupo de portas, ou dividir a classe. **Escolhida**: o registro (`ExplainPath.Sources`, `RequestSuggestion.Materials` e o `AnswerSuggestion.Stores` que já existia), o padrão do próprio serviço.
+- **Expressão regular do valor em português**: separada em número e escala, em vez de uma só. O texto passa a ser normalizado, e o "ã" escrito em dois caracteres também é lido, com teste.
+- **Servidor falso com `Thread.sleep`**: responde depois, por agendamento, sem segurar a thread.
+- **Contexto do React recriado a cada quadro** (tabela de expectativas e ajuste assistido): memorizado; quem lê só redesenha quando algo muda.
