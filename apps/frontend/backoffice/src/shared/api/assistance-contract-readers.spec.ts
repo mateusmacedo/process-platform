@@ -47,6 +47,28 @@ describe('toSuggestion with a proposal', () => {
   });
 });
 
+describe('toSuggestion that failed', () => {
+  const failed = {
+    id: 's-1',
+    status: 'failed',
+    partial: false,
+    testAnswer: false,
+    parts: [],
+    failure: 'unknown_data',
+  };
+
+  it('keeps the data that does not exist', () => {
+    expect(toSuggestion({ ...failed, unknownData: 'frete' })).toMatchObject({
+      failure: 'unknown_data',
+      unknownData: 'frete',
+    });
+  });
+
+  it('accepts the answer that does not name the data', () => {
+    expect(toSuggestion(failed)).not.toHaveProperty('unknownData');
+  });
+});
+
 describe('toPartContent with a deadline', () => {
   it('keeps the setDeadline operation', () => {
     const operation = { type: 'setDeadline', nodeId: 'pedir', value: '2 days' };
