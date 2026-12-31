@@ -157,7 +157,7 @@ response="$(as_admin GET "${access_url}/workspaces/${workspace_id}" read)"
 require 'o workspace é lido' "${response}" 200
 admin_role="$(body_of "${response}" | jq -r '.roles[] | select(.name == "Administrador") | .id')"
 response="$(as_admin PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" member \
-  --data "{\"roles\":[\"${admin_role}\"]}")"
+  --data "{\"roles\":[\"${admin_role}\"]}" -H 'If-Match: "0"')"
 require 'a pessoa fica Administradora do workspace' "${response}" 200
 response="$(as_admin POST "${process_url}/v1/workspaces/${workspace_id}/connections" connection --data \
   "{\"name\":\"Estoque ${run_id}\",\"type\":\"http\",\"destination\":\"${http_destination}/_aws/execute-api/${stock_api_id}/\$default\"}")"
