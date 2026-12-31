@@ -99,6 +99,14 @@ class RequestSuggestionTest {
   }
 
   @Test
+  void saysThatTheContextCannotBeReadWhenTheProcessIsDown() {
+    scenario.drafts.takeDown();
+
+    assertRefused(AssistanceError.Code.CONTEXT_UNAVAILABLE,
+        command("hash-1"));
+  }
+
+  @Test
   void storesTheRequestEvenWhenTheQueueIsDown() {
     scenario.store.takeQueueDown();
 

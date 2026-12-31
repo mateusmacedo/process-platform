@@ -120,7 +120,7 @@ public class SuggestionsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "503",
-      description = "Fila ou autorização indisponível",
+      description = "Fila, autorização ou leitura do contexto indisponível",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST

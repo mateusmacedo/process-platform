@@ -76,7 +76,8 @@ final class FakeOwners {
   private void answer(HttpExchange exchange) throws IOException {
     String path = exchange.getRequestURI().getPath();
     String query = exchange.getRequestURI().getQuery();
-    received.add(Map.of("path", path, "query", orEmpty(query), "authorization",
+    received.add(Map.of("method", exchange.getRequestMethod(), "path", path,
+        "query", orEmpty(query), "authorization",
         orEmpty(exchange.getRequestHeaders().getFirst("Authorization")),
         "requestId",
         orEmpty(exchange.getRequestHeaders().getFirst("X-Request-Id"))));
