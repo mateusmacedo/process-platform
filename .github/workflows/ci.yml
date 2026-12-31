@@ -118,6 +118,9 @@ jobs:
       - name: Resposta de sucesso nos contratos
         run: node tools/ai/check-openapi-success.mjs
 
+      - name: Rotas do contrato no gateway
+        run: node tools/ai/check-gateway-routes.mjs
+
       - name: Nome do projeto
         run: node tools/ai/check-legacy-name.mjs
 
