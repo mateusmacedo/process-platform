@@ -377,6 +377,76 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Regras verificadas",
+      "description": "Verificações de regra na tela, pela linha no limite (bateu: matched; divergiu: diverged) e pela origem da regra: sugestão aplicada (assisted) ou tabela aberta à mão (manual).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (fronteira, origem) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientSimulationVerified\"` | json fronteira=\"Boundary\", origem=\"Origin\" | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{fronteira}} {{origem}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Tempo até verificar a regra (p75)",
+      "description": "Do aplicar da sugestão, ou da abertura da tabela, até a primeira execução em que todas as linhas com expectativa batem (matched) ou até a primeira divergência no limite (diverged).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientSimulationVerified\"` | json fronteira=\"Boundary\", origem=\"Origin\", valor=\"ClientSimulationVerified\" | unwrap valor | __error__=`` [$__auto]) by (fronteira, origem)",
+          "queryType": "range",
+          "legendFormat": "{{fronteira}} {{origem}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }

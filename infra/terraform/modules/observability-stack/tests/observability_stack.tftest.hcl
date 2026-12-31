@@ -397,13 +397,27 @@ run "grafana_provisions_a_dashboard_per_domain" {
         TASKS        = ["HumanWaitTime", "RequestRefusals"]
         INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "UnkeptFieldVerdicts", "WorkspaceSwitches"]
-        REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
+        REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded", "ClientSimulationVerified"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
         ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "SuggestionResolutions", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent", "ProviderTurns", "ProviderTurnMillis", "ProviderTokens", "ProviderCostMicros", "ProviderCircuitOpen", "RequestRefusals", "unguaranteedData", "PathExplanations", "PathExplanationLimitations"]
       } :
       alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
     error_message = "Falta uma medida no painel do domínio dela."
+  }
+
+  assert {
+    condition = alltrue([
+      for expr in [
+        "sum by (fronteira, origem) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientSimulationVerified\"` | json fronteira=\"Boundary\", origem=\"Origin\" | __error__=`` [$__auto]))",
+        "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientSimulationVerified\"` | json fronteira=\"Boundary\", origem=\"Origin\", valor=\"ClientSimulationVerified\" | unwrap valor | __error__=`` [$__auto]) by (fronteira, origem)",
+      ] :
+      anytrue([
+        for panel in jsondecode(local.grafana_dashboard_json["realtime"]).panels :
+        try(panel.targets[0].expr, "") == expr
+      ])
+    ])
+    error_message = "O painel do BFF mostra as verificações de regra e o tempo até elas, por fronteira e por origem."
   }
 
   assert {
