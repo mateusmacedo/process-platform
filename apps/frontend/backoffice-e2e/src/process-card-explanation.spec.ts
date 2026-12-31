@@ -223,4 +223,96 @@ test.describe('explicar o caminho no cartão', () => {
     ).toBeVisible();
     await expect(explanation(page)).toHaveCount(0);
   });
+
+  test('cartão sem execução: diz que ainda não há registros dela', async ({
+    page,
+    assistance,
+  }) => {
+    assistance.seedSettings(E2E_WORKSPACE.id, {
+      enabled: true,
+      provider: 'anthropic',
+    });
+    assistance.seedExplanation(CARD_ID, {
+      cardId: CARD_ID,
+      generatedAt: '2026-12-31T12:00:00Z',
+      statements: [
+        {
+          kind: 'card',
+          card: { columnId: 'doing' },
+          references: [{ kind: 'card', id: CARD_ID }],
+        },
+      ],
+      limitations: [],
+      linkedRuns: [],
+      unreadable: [],
+      actions: [],
+    });
+    await openBoard(page);
+    await openCardProcess({ page, cardTitle: CARD });
+
+    await explainButton(page).click();
+
+    await expect(explanation(page)).toContainText(
+      'Este cartão ainda não tem execução.',
+    );
+  });
+
+  test('com a explicação indisponível, diz o motivo e oferece tentar de novo', async ({
+    page,
+    assistance,
+    runs,
+  }) => {
+    assistance.seedSettings(E2E_WORKSPACE.id, {
+      enabled: true,
+      provider: 'anthropic',
+    });
+    startRun(runs);
+    assistance.loseExplanation(CARD_ID);
+    await openBoard(page);
+    await openCardProcess({ page, cardTitle: CARD });
+
+    await explainButton(page).click();
+
+    const refusal = page
+      .getByRole('alert')
+      .filter({ hasText: 'A explicação do caminho está indisponível agora.' });
+    await expect(refusal).toBeVisible();
+    await expect(
+      refusal.getByRole('button', { name: 'Tentar de novo' }),
+    ).toBeVisible();
+    await expect(explanation(page)).toHaveCount(0);
+  });
+
+  test('com o serviço em erro, diz que não explicou e a nova tentativa traz o caminho', async ({
+    page,
+    assistance,
+    runs,
+    mockScenario,
+  }) => {
+    assistance.seedSettings(E2E_WORKSPACE.id, {
+      enabled: true,
+      provider: 'anthropic',
+    });
+    const runId = startRun(runs);
+    assistance.seedExplanation(CARD_ID, explanationOf(runId));
+    await openBoard(page);
+    await openCardProcess({ page, cardTitle: CARD });
+    await expect(explainButton(page)).toBeVisible();
+    await mockScenario.start('error');
+
+    await explainButton(page).click();
+
+    const refusal = page
+      .getByRole('alert')
+      .filter({ hasText: 'Não foi possível explicar o caminho.' });
+    await expect(refusal).toBeVisible();
+    await expect(explanation(page)).toHaveCount(0);
+
+    await mockScenario.stop();
+    await refusal.getByRole('button', { name: 'Tentar de novo' }).click();
+
+    await expect(
+      explanation(page).getByRole('list', { name: 'Caminho registrado' }),
+    ).toContainText('Decisão: Valor alto?');
+  });
 });

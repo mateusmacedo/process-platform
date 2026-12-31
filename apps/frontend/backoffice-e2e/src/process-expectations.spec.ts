@@ -24,6 +24,8 @@ const BROKEN = 'etapas.pedido.total > 1000';
 const UNKNOWN_DATA = 'a condição do ramo Alto cita um dado que não existe';
 const REFUSED = 'Recusado no formulário';
 const PERSON = 'Fica com uma pessoa';
+const SERVER_FAILURE =
+  'O servidor encontrou um problema. Tente de novo em instantes.';
 
 /** Os seis casos, com o que a pessoa espera de cada um: ela quer "a partir de" mil na diretoria. */
 const CASES = [
@@ -131,6 +133,32 @@ test.describe('diagnóstico e teste comparativo', () => {
 
     await expect(table(page).getByText('como esperado')).toHaveCount(6);
     await expect(table(page).getByText('divergência')).toHaveCount(0);
+  });
+
+  test('com o serviço de simulação em falha, cada linha diz o motivo e a nova rodada traz os resultados', async ({
+    page,
+    processes,
+    mockScenario,
+  }) => {
+    test.slow();
+    seedOrderProcess({ processes, condition: CONDITION, urgentReason: true });
+    await openOrderEditor(page);
+    await openSimulation(page);
+    await expectResults(page);
+    await mockScenario.start('error');
+
+    await runAll(page, 'Rodar expectativas');
+
+    for (const { row } of CASES) {
+      await expect(obtainedOf(page, row)).toContainText(SERVER_FAILURE);
+    }
+    await expect(table(page).getByText('como esperado')).toHaveCount(0);
+
+    await mockScenario.stop();
+    await runAll(page, 'Rodar expectativas');
+
+    await expect(table(page).getByText(SERVER_FAILURE)).toHaveCount(0);
+    await expect(table(page).getByText('como esperado')).toHaveCount(5);
   });
 
   test('dado inexistente: propõe Valor, pede confirmação e simula de novo', async ({

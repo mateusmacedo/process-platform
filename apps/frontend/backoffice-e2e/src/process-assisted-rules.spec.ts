@@ -290,6 +290,33 @@ test.describe('ajuste assistido de regras', () => {
     });
   }
 
+  test('dado inexistente: recusa mostrando os dados disponíveis, e a regra não muda', async ({
+    page,
+    assistance,
+    processes,
+    realtime,
+  }) => {
+    seedOrderProcess({ processes });
+    await askBranchRule({ page, assistance, realtime });
+    const { request } = assistance.suggestions.latest();
+    const processId = request.base.processId ?? '';
+    const before = processes.draftText(processId);
+    expect(before).not.toBe('');
+
+    await assistance.suggestions.fail('unknown_data');
+
+    const refusal = ruleAlert(
+      page,
+      'Não há dado anterior para o que você pediu',
+    );
+    await expect(refusal).toContainText(`Seu pedido: "${BRANCH_REQUEST}"`);
+    await expect(refusal).toContainText(/Dados disponíveis: .*Pedido: Valor/);
+    await expect(applyRuleButton(page)).toHaveCount(0);
+    await expect(branchCondition(page)).toHaveValue('');
+    expect(assistance.suggestions.resolutions()).toEqual([]);
+    expect(processes.draftText(processId)).toBe(before);
+  });
+
   test('proposta obsoleta: a edição manual a descarta e permanece no rascunho', async ({
     page,
     assistance,
