@@ -111,8 +111,8 @@ public class VersionsResource {
         .execute(new PublishVersion.Command(new WorkspaceId(workspaceId),
             new ProcessId(processId), IfMatch.draft(ifMatch), tracked.key()))
         .onFailure(ProcessError.class)
-        .invoke(refused -> PublicationRefusals.record(tracked.route(),
-            (ProcessError) refused))
+        .invoke(refused -> PublicationRefusals.count(tracked.route(),
+            refused))
         .map(version -> ResponseBuilder
             .create(RestResponse.Status.CREATED,
                 VersionSummaryResponse.of(version))

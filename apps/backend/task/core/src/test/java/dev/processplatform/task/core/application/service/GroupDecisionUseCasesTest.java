@@ -40,7 +40,6 @@ import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskPermission;
-import dev.processplatform.task.core.domain.port.out.FieldChecker;
 import io.smallrye.mutiny.Uni;
 
 class GroupDecisionUseCasesTest {
@@ -282,7 +281,7 @@ class GroupDecisionUseCasesTest {
 
     assertEquals(List.of(GROUP + "/1/s-code", GROUP + "/2/s-code"),
         task.decided().orElseThrow().uncheckedFields());
-    assertEquals(Duration.ofSeconds(8), FieldChecks.DEADLINE);
+    assertEquals(8, FieldChecks.DEADLINE.toSeconds());
   }
 
   @Test

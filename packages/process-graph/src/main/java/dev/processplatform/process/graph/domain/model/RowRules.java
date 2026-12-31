@@ -19,7 +19,7 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
  */
 public final class RowRules {
 
-  /** Sem contexto de formulário: todo subcampo aparece. */
+  /** Sem contexto de formulário: cada subcampo aparece. */
   public static final RowRules ALL = new RowRules(Map.of(), null);
 
   private final Map<String, Object> form;

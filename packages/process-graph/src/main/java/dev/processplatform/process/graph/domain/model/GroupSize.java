@@ -20,7 +20,7 @@ public final class GroupSize {
 
   public static final int MAX_BYTES = 100 * 1024;
 
-  private static final int DELIMITERS = 2;
+  private static final long DELIMITERS = 2;
   private static final int ESCAPED_CONTROL = 6;
   private static final String SHORT_ESCAPES = "\"\\\n\t\r\b\f";
 

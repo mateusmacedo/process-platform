@@ -15,6 +15,8 @@ readonly run_id
 readonly email="check-batch-smoke.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
 readonly scope=process-platform-services/connections.check
+readonly json_type='Content-Type: application/json'
+readonly http_destination="${ACTIVITIES_HTTP_DESTINATION:-http://floci:4566}"
 # WHY: produtos do sample-stock; o primeiro existe (200) e o segundo não (404).
 readonly known_product=A-10
 readonly unknown_product=Z-00
@@ -126,7 +128,7 @@ machine_token() {
 as_admin() {
   local method="$1" url="$2" key="$3"
   shift 3
-  request "${url}" -X "${method}" -H "Authorization: Bearer ${access_token}" -H 'Content-Type: application/json' \
+  request "${url}" -X "${method}" -H "Authorization: Bearer ${access_token}" -H "${json_type}" \
     -H "Idempotency-Key: check-batch-${run_id}-${key}" "$@"
 }
 
@@ -158,7 +160,7 @@ response="$(as_admin PUT "${access_url}/workspaces/${workspace_id}/members/${per
   --data "{\"roles\":[\"${admin_role}\"]}")"
 require 'a pessoa fica Administradora do workspace' "${response}" 200
 response="$(as_admin POST "${process_url}/v1/workspaces/${workspace_id}/connections" connection --data \
-  "{\"name\":\"Estoque ${run_id}\",\"type\":\"http\",\"destination\":\"http://floci:4566/_aws/execute-api/${stock_api_id}/\$default\"}")"
+  "{\"name\":\"Estoque ${run_id}\",\"type\":\"http\",\"destination\":\"${http_destination}/_aws/execute-api/${stock_api_id}/\$default\"}")"
 require 'a conexão com o sample-stock é criada' "${response}" 201
 connection_id="$(body_of "${response}" | jq -r .connectionId)"
 connection_etag="\"$(body_of "${response}" | jq -r .revision)\""
@@ -179,10 +181,10 @@ for ((index = 1; index <= above_ceiling; index++)); do
 done
 oversized_batch="$(batch_of "${oversized_values[@]}")"
 
-response="$(request "${batches_url}" -X POST -H 'Content-Type: application/json' --data "${known_batch}")"
+response="$(request "${batches_url}" -X POST -H "${json_type}" --data "${known_batch}")"
 expect 'sem token, o lote responde 401' "$(status_of "${response}")" 401
 response="$(request "${batches_url}" -X POST -H "Authorization: Bearer ${access_token}" \
-  -H 'Content-Type: application/json' --data "${known_batch}")"
+  -H "${json_type}" --data "${known_batch}")"
 expect 'com o token de uma pessoa, o lote responde 403' "$(status_of "${response}")" 403
 
 for caller in task/cognito-client run/field-check-client; do
@@ -192,12 +194,12 @@ for caller in task/cognito-client run/field-check-client; do
     continue
   fi
   response="$(request "${batches_url}" -X POST -H "Authorization: Bearer ${token}" \
-    -H 'Content-Type: application/json' --data "${known_batch}")"
+    -H "${json_type}" --data "${known_batch}")"
   expect "${caller}: o lote responde 200" "$(status_of "${response}")" 200
   expect "${caller}: aceito, recusado e aceito, na ordem do pedido" \
     "$(body_of "${response}" | jq -r '[.results[]?.result] | join(",")')" 'accepted,refused,accepted'
   response="$(request "${batches_url}" -X POST -H "Authorization: Bearer ${token}" \
-    -H 'Content-Type: application/json' --data "${oversized_batch}")"
+    -H "${json_type}" --data "${oversized_batch}")"
   expect "${caller}: acima do teto, o lote responde 400" "$(status_of "${response}")" 400
   expect "${caller}: o código é too_many_checked_values" \
     "$(body_of "${response}" | jq -r '.error.code // empty')" too_many_checked_values

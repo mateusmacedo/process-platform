@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -16,7 +17,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FieldVerdict;
@@ -108,7 +108,7 @@ class TaskGroupResourceTest extends ResourceTestBase {
         .when().post(TASK + "/field-checks").then().statusCode(200)
         .body("result", equalTo("accepted"));
 
-    Mockito.verify(checker).check(asked.capture());
+    verify(checker).check(asked.capture());
     assertEquals("g-members/s-code", asked.getValue().field().fieldId());
   }
 

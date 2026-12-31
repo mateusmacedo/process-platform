@@ -27,7 +27,7 @@ final class PublicationRefusals {
   private PublicationRefusals() {
   }
 
-  static void record(Map<String, String> route, ProcessError refused) {
+  static void count(Map<String, String> route, ProcessError refused) {
     Map<String, Long> byCode = refused.issues().stream()
         .filter(issue -> issue.severity() == Severity.ERROR)
         .collect(Collectors.groupingBy(ValidationIssue::code, TreeMap::new,
