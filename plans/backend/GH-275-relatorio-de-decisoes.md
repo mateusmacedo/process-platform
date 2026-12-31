@@ -1240,3 +1240,11 @@ Origem: um `500` ao pedir uma sugestão e outro ao assumir uma tarefa, na confer
 
 - **Opções**: (a) criar um espaço vazio só para excluir (não prova o cancelamento de execução nem a limpeza das sugestões); (b) excluir o espaço da conferência depois da última reconferência.
 - **Escolhida**: (b): ele foi criado para isto e tem execução aberta, tarefa e sugestões.
+
+### 158. A parte gravada podia receber o conteúdo de outra (31/12/2026, 09:38)
+
+Origem: esteira do PR #373, `DescribeProcessCaseTest`, dez casos. O defeito nasceu na correção da 151 e não chegou à `main`.
+
+- **Causa**: a proposta agrupa as operações por tipo, e a correção pegava a última da lista como se fosse a que acabou de chegar.
+- **Opções**: (a) deixar de ordenar a proposta (muda o que os leitores já recebem); (b) localizar a parte pelo tipo, porque a ordem dentro de cada tipo é a de chegada.
+- **Escolhida**: (b), com um teste no núcleo que entrega bloco, campo e bloco e falhava antes da correção.

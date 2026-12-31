@@ -71,13 +71,26 @@ final class SuggestedParts {
 
   /**
    * A última parte com o conteúdo de {@code checked}, a proposta que este
-   * conjunto monta depois de conferida, na mesma ordem.
+   * conjunto monta depois de conferida.
    */
   SuggestionPart newestIn(Proposal checked) {
     SuggestionPart newest = parts.getLast();
     return newest.withContents(
-        newest.operation() == null ? null : checked.operations().getLast(),
+        newest.operation() == null
+            ? null
+            : lastOfItsType(newest.operation(), checked),
         newest.example() == null ? null : checked.examples().getLast());
+  }
+
+  /**
+   * WHY: a proposta agrupa as operações por tipo, sem trocar a ordem dentro de
+   * cada um; a que chegou por último é a última do tipo dela, e não da lista.
+   */
+  private static ProposedOperation lastOfItsType(ProposedOperation newest,
+      Proposal checked) {
+    return checked.operations().stream()
+        .filter(operation -> operation.type() == newest.type()).toList()
+        .getLast();
   }
 
   private List<SuggestionPart> standing() {
