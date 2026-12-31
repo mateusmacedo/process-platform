@@ -150,6 +150,46 @@ interface Placement {
   readonly group: string;
 }
 
+const NOWHERE: Placement = { layer: 0, group: NO_LANE };
+
+/** O começo do id de cada vaga reservada; nenhum bloco tem id com espaço. */
+const RESERVED = 'vaga ';
+
+interface ReservedPlan {
+  readonly order: readonly string[];
+  readonly placement: ReadonlyMap<string, Placement>;
+  readonly forward: Links;
+}
+
+/**
+ * A ligação que pula camadas ganha uma vaga em cada camada do caminho, como se passasse por um bloco.
+ *
+ * WHY: sem a vaga, o bloco sozinho na camada do meio fica no eixo da ligação, que passa por trás dele e deixa o rótulo
+ * por cima do nome.
+ */
+function reserveForLongLinks(plan: ReservedPlan): ReservedPlan {
+  const order = [...plan.order];
+  const placement = new Map(plan.placement);
+  const forward: Links = new Map(plan.order.map((id) => [id, []]));
+  for (const [source, targets] of plan.forward) {
+    const start = plan.placement.get(source)?.layer ?? 0;
+    for (const target of targets) {
+      const { layer: end, group } = plan.placement.get(target) ?? NOWHERE;
+      let previous = source;
+      for (let layer = start + 1; layer < end; layer += 1) {
+        const id = `${RESERVED}${source} ${target} ${layer}`;
+        order.push(id);
+        placement.set(id, { layer, group });
+        forward.set(id, []);
+        forward.get(previous)?.push(id);
+        previous = id;
+      }
+      forward.get(previous)?.push(target);
+    }
+  }
+  return { order, placement, forward };
+}
+
 /** Ordena cada camada pela média da posição dos antecessores na camada de cima, para cruzar menos linhas. */
 interface OrderRowsParams {
   readonly order: readonly string[];
@@ -326,7 +366,7 @@ export function autoLayout<N extends GraphNode, E extends GraphEdge>(
       laneId !== undefined && laneIds.has(laneId) ? laneId : NO_LANE;
     placement.set(node.id, { layer: layers.get(node.id) ?? 0, group });
   }
-  const rows = orderRows({ order, placement, forward });
+  const rows = orderRows(reserveForLongLinks({ order, placement, forward }));
   const widths = new Map(layoutNodes.map((node) => [node.id, widthOf(node)]));
   const columns = columnWidths({ rows, widths });
   const newLanes =

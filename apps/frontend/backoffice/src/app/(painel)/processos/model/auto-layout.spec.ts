@@ -167,6 +167,28 @@ describe('autoLayout', () => {
     expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(BLOCK_SIZE.width);
   });
 
+  it('tira do eixo da decisão o bloco que uma ligação longa pula', () => {
+    const skipping: Graph = {
+      nodes: [
+        block({ id: 'split', type: 'decision' }),
+        block({ id: 'sign-off', type: 'task' }),
+        block({ id: 'buy', type: 'task' }),
+      ],
+      edges: [
+        link({ source: 'split', target: 'sign-off', sourceHandle: 'yes' }),
+        link({ source: 'split', target: 'buy', sourceHandle: 'no' }),
+        link({ source: 'sign-off', target: 'buy' }),
+      ],
+    };
+
+    const laidOut = autoLayout({ graph: skipping, lanes: [] }).graph;
+    const axis = nodeOf(laidOut, 'split').position.x + BLOCK_SIZE.width / 2;
+    const skipped = nodeOf(laidOut, 'sign-off').position.x;
+
+    expect(skipped + BLOCK_SIZE.width).toBeLessThanOrEqual(axis);
+    expect(laidOut.nodes).toHaveLength(3);
+  });
+
   it('põe os destinos dos dois pareceres da Aprovação lado a lado, abaixo dela', () => {
     const review: Graph = {
       nodes: [

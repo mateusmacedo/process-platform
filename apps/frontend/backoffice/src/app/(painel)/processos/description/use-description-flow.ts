@@ -11,6 +11,7 @@ import { graphAt } from '../model/subprocess';
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';
 import { canvasPreviewOf } from './canvas-preview';
+import { describedLevel } from './described-level';
 import type { DescriptionSession } from './description-session';
 import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
 import { canBecomeStale, isWorking } from './suggestion-state';
@@ -153,6 +154,7 @@ export function useDescriptionFlow({
     latest,
     proposed: chosen.document,
     partial: excluded.length > 0,
+    toEditor: describedLevel(editor.path),
     onObsolete: discardAsObsolete,
     onApplied: () => {
       tracking.succeeded();
