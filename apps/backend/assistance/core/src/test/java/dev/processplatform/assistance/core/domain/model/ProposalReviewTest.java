@@ -81,7 +81,7 @@ class ProposalReviewTest {
             "n5")
         .operation("setBranchComparison", "nodeId", "n3", "branchId", "b1",
             "dataNodeId", "n2", "dataKey", "valor", "operator", ">", "value",
-            "1000.50")
+            "1.000,50")
         .operation("setDefaultBranch", "nodeId", "n3", "branchId", "b2")
         .operation("setAssignee", "nodeId", "n4", "assignee", "a diretoria")
         .operation("addField", "id", "f1", "nodeId", "n2", "label", "Valor",

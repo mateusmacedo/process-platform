@@ -7,6 +7,7 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /** O nível do desenho que está aberto no editor, e o que se seleciona nele. */
 final class OpenLevel {
@@ -44,6 +45,38 @@ final class OpenLevel {
         && fieldOf(node, selection.fieldId()) == null) {
       throw missing("selection.fieldId");
     }
+  }
+
+  /**
+   * Recusa o ajuste da condição ou da regra escrita à mão, que o construtor do
+   * painel não lê.
+   */
+  static void requireReadableRule(Graph level, SuggestionIntent intent,
+      SuggestionSelection selection) {
+    boolean readable = switch (intent) {
+      case EDIT_BRANCH -> isReadableCondition(branchOf(
+          level.node(selection.nodeId()).orElseThrow(), selection.branchId())
+          .condition());
+      case EDIT_FIELD -> isReadableFieldRule(fieldOf(
+          level.node(selection.nodeId()).orElseThrow(), selection.fieldId())
+          .visibleWhen());
+      case DESCRIBE_PROCESS, EDIT_DEADLINE -> true;
+    };
+    if (!readable) {
+      throw AssistanceError.advancedExpression();
+    }
+  }
+
+  private static boolean isReadableCondition(String condition) {
+    return condition == null || condition.isBlank()
+        || ConditionWriting.readCondition(condition).isPresent()
+        || ConditionWriting
+            .readPresence(condition, ExpressionEngine.STEPS_ROOT).isPresent();
+  }
+
+  private static boolean isReadableFieldRule(String rule) {
+    return rule == null || rule.isBlank()
+        || ConditionWriting.readFieldRule(rule).isPresent();
   }
 
   static Branch branchOf(Node node, String branchId) {

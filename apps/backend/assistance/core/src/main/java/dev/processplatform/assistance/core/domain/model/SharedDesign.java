@@ -5,6 +5,9 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Stream;
+import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -49,7 +52,12 @@ final class SharedDesign {
       NodeField.DEFAULT_BRANCH_ID);
   private static final Set<NodeField> WHAT_CAN_CHANGE = EnumSet.of(
       NodeField.FIELDS, NodeField.INSTRUCTIONS, NodeField.BRANCHES,
-      NodeField.DEFAULT_BRANCH_ID, NodeField.ASSIGNEE, NodeField.CANDIDATES);
+      NodeField.DEFAULT_BRANCH_ID, NodeField.ASSIGNEE, NodeField.CANDIDATES,
+      NodeField.DUE_IN, NodeField.DEADLINE);
+
+  // WHY: a conferência precisa saber que a espera tem relógio, e não qual.
+  private static final List<EventDefinition> TIMED = List
+      .of(EventDefinition.TimerDefinition.after("relogio", "P1D"));
 
   private static final Repetition REPEATED = new Repetition("parallel", null,
       new Repetition.Source("count", null), null);
@@ -71,6 +79,7 @@ final class SharedDesign {
       case DESCRIBE_PROCESS -> shared.wholeLevel(!selection.hasNode());
       case EDIT_BRANCH -> shared.upTo(selection.nodeId());
       case EDIT_FIELD -> shared.formOf(selection);
+      case EDIT_DEADLINE -> shared.blockOf(selection.nodeId());
     };
   }
 
@@ -107,6 +116,13 @@ final class SharedDesign {
     return Graph.of(List.of(form), List.of());
   }
 
+  /** Só o bloco, sem o formulário nem o prazo atual. */
+  private Graph blockOf(String nodeId) {
+    Node node = level.node(nodeId).orElseThrow();
+    Node block = reduced(node, Set.of(), fieldId -> false);
+    return Graph.of(List.of(block), List.of());
+  }
+
   private Node reduced(Node node, Set<NodeField> allowed,
       Predicate<String> keepsRuleOf) {
     NodeData data = NodeData.empty();
@@ -117,6 +133,9 @@ final class SharedDesign {
     if (RepeatedSteps.isRepeated(node)) {
       data = data.with(NodeField.REPETITION, REPEATED);
     }
+    if (node.kind() == NodeKind.WAIT_EVENT && isTimed(node)) {
+      data = data.with(NodeField.EVENT_DEFINITIONS, TIMED);
+    }
     for (NodeField field : allowed) {
       if (node.data().has(field)) {
         data = data.with(field, valueOf(node, field, keepsRuleOf));
@@ -124,6 +143,15 @@ final class SharedDesign {
     }
     return new Node(node.id(), node.kind(), node.label(), null,
         node.parentId(), data);
+  }
+
+  private boolean isTimed(Node node) {
+    List<String> referred = node.data().eventDefinitionRefs();
+    return Stream
+        .concat(node.data().eventDefinitions().stream(),
+            level.declarations().eventDefinitions().stream()
+                .filter(declared -> referred.contains(declared.id())))
+        .anyMatch(EventDefinition.TimerDefinition.class::isInstance);
   }
 
   private static Object valueOf(Node node, NodeField field,

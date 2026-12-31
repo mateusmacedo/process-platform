@@ -45,19 +45,36 @@ final class ModelInstructions {
       bloco de convergência (merge). Na decisão com condição, marque com \
       setDefaultBranch o ramo seguido quando nenhuma condição vale; todo outro \
       ramo leva a condição dele, ou uma pergunta sobre a decisão. Nunca \
-      suponha alçada. Não entregue exemplos.
+      suponha alçada. Quando a descrição der o prazo de uma tarefa, de uma \
+      aprovação ou de uma espera, defina-o com setDeadline, com quantidade \
+      inteira e unidade (minutes, hours, days ou weeks). Não entregue \
+      exemplos.
       """;
 
   private static final String EDIT_BRANCH = """
       A pessoa descreveu quando o ramo selecionado deve ser seguido. Proponha a \
       comparação desse ramo, com um dado de um bloco anterior, e exemplos que \
-      mostrem os dois lados da condição e o valor da fronteira.
+      mostrem os dois lados da condição e o valor da fronteira. Escreva o \
+      valor como a pessoa escreveu (1.000,00, mil, R$ 1.000), com vírgula nos \
+      decimais. Ao ajustar uma \
+      condição que já existe, repita o dado e o valor dela e mude só o que a \
+      pessoa pediu. Se a regra depender de mais de uma comparação, pergunte.
       """;
 
   private static final String EDIT_FIELD = """
       A pessoa descreveu quando o campo selecionado aparece e se ele é \
       obrigatório. Proponha a regra desse campo, que leia só campos anteriores \
-      do mesmo formulário, e exemplos com o campo visível e com ele oculto.
+      do mesmo formulário, e exemplos com o campo visível e com ele oculto. \
+      Em required, repita o valor atual quando a pessoa não falar dele; a \
+      obrigatoriedade vale com o campo visível. Ao ajustar uma regra que já \
+      existe, mude só o que a pessoa pediu.
+      """;
+
+  private static final String EDIT_DEADLINE = """
+      A pessoa descreveu o prazo do bloco selecionado. Proponha setDeadline \
+      para esse bloco, com quantidade inteira de 1 a 999 e unidade (minutes, \
+      hours, days ou weeks), como 2 days. Se ela falar em dias úteis ou em \
+      uma data, pergunte. Não entregue exemplos.
       """;
 
   private ModelInstructions() {
@@ -68,6 +85,7 @@ final class ModelInstructions {
       case DESCRIBE_PROCESS -> DESCRIBE_PROCESS;
       case EDIT_BRANCH -> EDIT_BRANCH;
       case EDIT_FIELD -> EDIT_FIELD;
+      case EDIT_DEADLINE -> EDIT_DEADLINE;
     };
   }
 }

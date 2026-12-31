@@ -36,6 +36,7 @@ import static dev.processplatform.assistance.core.domain.model.ContractFields.SO
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TARGET_ID;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TEXT;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TYPE;
+import static dev.processplatform.assistance.core.domain.model.ContractFields.UNGUARANTEED_DATA;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.VALUE;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.VALUES;
 
@@ -90,6 +91,15 @@ final class ProposalWriter {
     }
     if (!changes.isEmpty()) {
       written.put(CHANGED_STEPS, changes);
+    }
+    List<Object> unguaranteed = new ArrayList<>();
+    for (UnguaranteedData data : proposal.unguaranteedData()) {
+      unguaranteed.add(Map.of(NODE_ID, data.nodeId(), BRANCH_ID,
+          data.branchId(), DATA_NODE_ID, data.dataNodeId(), DATA_KEY,
+          data.dataKey()));
+    }
+    if (!unguaranteed.isEmpty()) {
+      written.put(UNGUARANTEED_DATA, unguaranteed);
     }
   }
 

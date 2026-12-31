@@ -17,4 +17,14 @@ dependencies {
   api project(':process-graph')
 
   testImplementation testFixtures(project(':process-graph'))
+  testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+}
+
+// WHY: a condição escrita tem os casos em packages/contracts, a fonte única que
+// o Vitest do painel também lê; a cópia para o classpath de teste faz o Gradle
+// tratar o JSON como entrada do teste.
+tasks.named('processTestResources') {
+  from(rootProject.file('packages/contracts/conformance/condition-writing-cases.json')) {
+    into 'conformance'
+  }
 }

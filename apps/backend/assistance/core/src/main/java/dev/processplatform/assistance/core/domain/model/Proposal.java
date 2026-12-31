@@ -20,13 +20,18 @@ import java.util.Objects;
  * que já existia e muda num pedido sem seleção.
  *
  * <p>
+ * INVARIANT: {@code unguaranteedData} também é da conferência: o dado que uma
+ * condição lê de um bloco que pode não ter rodado.
+ *
+ * <p>
  * NOTE: {@code partial} é a proposta que a pessoa quis manter ao parar: o
  * conjunto passou na conferência, mas a geração não terminou.
  */
 public record Proposal(List<ProposedOperation> operations,
     List<OpenQuestion> openQuestions, List<ProposedExample> examples,
     Explanation explanation, List<String> bypassedApprovals,
-    List<StepChange> changedSteps, boolean partial) {
+    List<StepChange> changedSteps, boolean partial,
+    List<UnguaranteedData> unguaranteedData) {
 
   public Proposal {
     Objects.requireNonNull(explanation, "explanation");
@@ -36,6 +41,16 @@ public record Proposal(List<ProposedOperation> operations,
     examples = List.copyOf(examples);
     bypassedApprovals = List.copyOf(bypassedApprovals);
     changedSteps = List.copyOf(changedSteps);
+    unguaranteedData = List.copyOf(unguaranteedData);
+  }
+
+  /** A proposta sem aviso de dado que pode faltar. */
+  public Proposal(List<ProposedOperation> operations,
+      List<OpenQuestion> openQuestions, List<ProposedExample> examples,
+      Explanation explanation, List<String> bypassedApprovals,
+      List<StepChange> changedSteps, boolean partial) {
+    this(operations, openQuestions, examples, explanation, bypassedApprovals,
+        changedSteps, partial, List.of());
   }
 
   /** A proposta como o modelo a escreveu, antes da conferência. */
@@ -47,14 +62,27 @@ public record Proposal(List<ProposedOperation> operations,
   }
 
   Proposal reviewed(List<String> bypassed, List<StepChange> changes) {
+    return reviewed(bypassed, changes, unguaranteedData);
+  }
+
+  Proposal reviewed(List<String> bypassed, List<StepChange> changes,
+      List<UnguaranteedData> unguaranteed) {
     return new Proposal(operations, openQuestions, examples, explanation,
-        bypassed, changes, partial);
+        bypassed, changes, partial, unguaranteed);
+  }
+
+  /** A mesma proposta, com os valores já na forma canônica. */
+  Proposal withContents(List<ProposedOperation> canonicalOperations,
+      List<ProposedExample> canonicalExamples) {
+    return new Proposal(canonicalOperations, openQuestions, canonicalExamples,
+        explanation, bypassedApprovals, changedSteps, partial,
+        unguaranteedData);
   }
 
   /** A mesma proposta, marcada como parcial. */
   public Proposal asPartial() {
     return new Proposal(operations, openQuestions, examples, explanation,
-        bypassedApprovals, changedSteps, true);
+        bypassedApprovals, changedSteps, true, unguaranteedData);
   }
 
   /**

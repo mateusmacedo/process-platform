@@ -72,7 +72,7 @@ public class SuggestionReporting {
             + " inputTokens=%d outputTokens=%d cacheReadTokens=%d"
             + " cacheWriteTokens=%d costMicros=%d attempts=%d"
             + " retriedAfter=%s elapsedMs=%d bypassedApprovals=%d"
-            + " changedSteps=%d turns=%d reads=%d parts=%d stopped=%s"
+            + " changedSteps=%d unguaranteedData=%d turns=%d reads=%d parts=%d stopped=%s"
             + " partial=%b overrunMicros=%d loopEnd=%s stage=%s stageTool=%s",
         report.id().value(), report.workspace().value(),
         report.intent().value(), report.draftRevision(), report.outcome(),
@@ -81,7 +81,8 @@ public class SuggestionReporting {
         report.usage().outputTokens(), report.usage().cacheReadTokens(),
         report.usage().cacheWriteTokens(), report.usage().costMicros(),
         report.attempts(), retried, report.elapsed().toMillis(),
-        report.bypassedApprovals(), report.changedSteps(), loop.turns(),
+        report.bypassedApprovals(), report.changedSteps(),
+        report.unguaranteedData(), loop.turns(),
         loop.reads(), loop.parts(), loop.gateReason(), loop.partial(),
         report.overrunMicros(), loop.end() == null ? "" : loop.end(),
         report.stage().value(), report.tool() == null ? "" : report.tool());

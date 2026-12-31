@@ -29,6 +29,7 @@ dependencies {
   implementation project(':assistance-core')
   implementation project(':assistance-persistence')
   implementation project(':outbox')
+  implementation project(':process-cel')
   implementation project(':process-document')
   implementation project(':rest-errors')
   implementation project(':tracing')

@@ -187,15 +187,22 @@ final class DescribeProcessScripts {
    * que dizem algo.
    */
   private static ScriptedCall call(String tool, Map<String, Object> said) {
+    return call(SuggestionIntent.DESCRIBE_PROCESS, tool, said);
+  }
+
+  /** A chamada com todos os argumentos que a ferramenta da intenção exige. */
+  static ScriptedCall call(SuggestionIntent intent, String tool,
+      Map<String, Object> said) {
     Map<String, Object> arguments = new LinkedHashMap<>();
-    argumentsOf(tool)
+    argumentsOf(intent, tool)
         .forEach(name -> arguments.put(name, blank(name)));
     arguments.putAll(said);
     return new ScriptedCall(tool, arguments);
   }
 
-  private static Iterable<String> argumentsOf(String tool) {
-    return PartTool.offeredTo(SuggestionIntent.DESCRIBE_PROCESS).stream()
+  private static Iterable<String> argumentsOf(SuggestionIntent intent,
+      String tool) {
+    return PartTool.offeredTo(intent).stream()
         .filter(offered -> offered.definition().name().equals(tool))
         .findFirst().orElseThrow().definition().input().properties().keySet();
   }

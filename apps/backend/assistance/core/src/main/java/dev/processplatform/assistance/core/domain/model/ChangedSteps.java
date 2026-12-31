@@ -11,6 +11,8 @@ import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.NodeField;
 
 /**
@@ -25,7 +27,8 @@ final class ChangedSteps {
   private static final Set<OperationType> INSIDE_A_STEP = EnumSet.of(
       OperationType.ADD_BRANCH, OperationType.ADD_FIELD,
       OperationType.SET_BRANCH_COMPARISON, OperationType.SET_FIELD_RULE,
-      OperationType.SET_DEFAULT_BRANCH, OperationType.SET_ASSIGNEE);
+      OperationType.SET_DEFAULT_BRANCH, OperationType.SET_ASSIGNEE,
+      OperationType.SET_DEADLINE);
 
   private ChangedSteps() {
   }
@@ -57,6 +60,9 @@ final class ChangedSteps {
         ruleField(step, operation);
       } else if (operation.type() == OperationType.SET_ASSIGNEE) {
         assign(step, operation);
+      } else if (operation.type() == OperationType.SET_DEADLINE) {
+        step.put(deadlineNameOf(after.node(nodeId).orElseThrow()),
+            operation.value());
       }
     }
     return step;
@@ -71,6 +77,7 @@ final class ChangedSteps {
    */
   private static Map<String, Object> snapshotOf(Graph design, Node node) {
     Map<String, Object> step = ModelInput.stepOf(design, node, true);
+    writeDeadline(step, node);
     Assignee assignee = node.data().assignee();
     if (assignee != null) {
       Map<String, Object> written = new LinkedHashMap<>();
@@ -86,6 +93,23 @@ final class ChangedSteps {
               .toList());
     }
     return step;
+  }
+
+  private static void writeDeadline(Map<String, Object> step, Node node) {
+    NodeField field = node.kind() == NodeKind.WAIT_EVENT
+        ? NodeField.DEADLINE
+        : NodeField.DUE_IN;
+    Duration deadline = node.data().duration(field);
+    if (deadline != null) {
+      step.put(deadlineNameOf(node),
+          (long) deadline.amount() + " " + deadline.unit());
+    }
+  }
+
+  private static String deadlineNameOf(Node node) {
+    return node.kind() == NodeKind.WAIT_EVENT
+        ? ContractFields.DEADLINE
+        : ContractFields.DUE_IN;
   }
 
   private static Map<String, Object> candidateOf(Candidate candidate) {

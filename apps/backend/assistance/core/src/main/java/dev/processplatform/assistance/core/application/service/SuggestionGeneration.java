@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
 import dev.processplatform.assistance.core.domain.model.GateReason;
 import dev.processplatform.assistance.core.domain.model.LoopSummary;
@@ -47,11 +48,13 @@ final class SuggestionGeneration {
   private final SuggestionTools tools;
   private final AnswerLimits limits;
   private final Clock clock;
+  private final ExpressionEngine dialect;
 
   SuggestionGeneration(SettingsStore settings,
       SpendReservations reservations, MemberPermissions permissions,
       TurnInference inference, SuggestionTools tools, AnswerLimits limits,
-      Clock clock) {
+      Clock clock, ExpressionEngine dialect) {
+    this.dialect = dialect;
     this.settings = Objects.requireNonNull(settings, "settings");
     this.reservations = Objects.requireNonNull(reservations, "reservations");
     this.permissions = Objects.requireNonNull(permissions, "permissions");
@@ -146,7 +149,7 @@ final class SuggestionGeneration {
     private Uni<SuggestionOutcome> review(LoopLimits used,
         LoopOutcome outcome) {
       return checking().flatMap(entered -> received()).flatMap(parts -> {
-        ProposalVerdict verdict = attempted.reviewParts(parts);
+        ProposalVerdict verdict = attempted.reviewParts(parts, dialect);
         if (verdict.isAccepted()) {
           return permitted(
               new SuggestionOutcome.Accepted(verdict.proposal()));
@@ -193,7 +196,7 @@ final class SuggestionGeneration {
     }
 
     private Uni<SuggestionOutcome> kept(List<SuggestionPart> parts) {
-      ProposalVerdict verdict = attempted.reviewParts(parts);
+      ProposalVerdict verdict = attempted.reviewParts(parts, dialect);
       if (!verdict.isAccepted()) {
         return done(new SuggestionOutcome.Failed(verdict.refusal()));
       }
