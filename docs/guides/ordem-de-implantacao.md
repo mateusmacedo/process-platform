@@ -40,7 +40,7 @@ As mensagens da migração de execuções entre versões seguem a mesma ordem: o
 | Fila de entrada da exclusão do espaço (`workspace.deleted.v1`), com DLQ                        | `process-platform-local-assistance-inbox`                                |
 | Segredos das chaves dos fornecedores, criados vazios; o mantenedor grava o valor               | `process-platform/local/assistance/openai-api-key` e `anthropic-api-key` |
 
-O L1 cria o cliente de máquina do `assistance`, e o `infra-local-access` o aceita: a ordem é `platform`, `data` e `access`, antes do deploy do `assistance` e do `assistance-consumer`. O BFF lê `assistance/api/base-url` do SSM: implante o `assistance` antes dele.
+O L1 cria o cliente de máquina do `assistance`, e o `infra-local-access` o aceita: a ordem é `platform`, `data` e `access`, antes do deploy do `assistance` e do `assistance-consumer`. O `assistance` lê do SSM os endereços do `process`, do `board`, do `run` e do `task` (os três últimos para explicar o caminho de um cartão): implante os quatro antes dele. O BFF lê `assistance/api/base-url` do SSM: implante o `assistance` antes dele.
 
 ## A ordem
 
