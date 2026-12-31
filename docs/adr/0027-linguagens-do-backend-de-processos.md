@@ -30,3 +30,7 @@ Alternativas que ficaram de fora:
 ## Adendo de 17/12/2026: webhook de saída em Java
 
 O entregador de webhook de saída do serviço `integration` ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)) fica em Java. Ele entrega notificações de eventos da plataforma a sistemas de fora, por inscrição do workspace. Não executa atividade de processo e não é conector do catálogo do `process` ([ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)). Por isso a regra "Go só nos workers de atividades automáticas e nos conectores" não o alcança, e o gatilho de revisão acima não é acionado por ele.
+
+## Adendo de 31/12/2026: executor dos agentes em Java
+
+O executor dos agentes operadores, o `agent-worker`, é um consumidor de fila em Java com Quarkus, e não um conector em Go ([ADR 0067](./0067-agentes-operadores.md)). Ele não executa atividade do processo: recebe um pedido do `task`, chama o modelo pela lib de inferência, que usa o LangChain4j ([ADR 0065](./0065-operacao-assistida-e-porta-de-inferencia.md)), e responde por mensagem. Escrevê-lo em Go exigiria refazer a porta e os adaptadores. O resto da decisão continua igual.

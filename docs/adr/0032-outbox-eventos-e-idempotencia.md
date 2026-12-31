@@ -59,3 +59,14 @@ Este adendo estende a regra dos comandos idempotentes e não altera a decisão a
 - **`task`**: a conferência de campo, que chama um serviço de fora, exige a chave, com 22 a 128 caracteres, porque o resumo guardado só protege o valor se a chave não puder ser tentada. Ela reserva a chave por 30 segundos antes da chamada e guarda o veredito por 24 horas; sem veredito (`unavailable` ou falha), a chave é solta. Outra tentativa enquanto a primeira roda recebe `409 conflict`. Se a reserva vence e outra tentativa grava primeiro, quem já tem o veredito o devolve, e vale o recibo do outro. Se guardar o veredito ou soltar a chave falha, o veredito é devolvido assim mesmo, a reserva vence sozinha, e a falha vira `WARN` e a medida `UnkeptFieldVerdicts`.
 - **Valor digitado fora do recibo**: o recibo da conferência não guarda o valor, e o resumo do pedido é um HMAC com a própria chave de repetição, guardado sob o SHA-256 dela (`ConcealedRequest`, na lib), porque o SHA-256 comum de um valor curto, como um CPF, sai por tentativa.
 - A repetição respondida pelo recibo conta na medida `ReplayedRequests`, por serviço e operação.
+
+## Adendo (31/12/2026): revisão exigida nas gravações do `access`
+
+Este adendo estende a regra dos comandos idempotentes e não altera a decisão acima.
+
+- Toda rota do `access` que altera ou remove um registro de um espaço exige `If-Match` com a revisão lida: sem ele, `428 precondition_required`; revisão velha, ou disputa no próprio registro, `412 precondition_failed`. Os `409` de regra não mudam.
+- A ordem continua permissão, recibo e só então registro e revisão. O `If-Match` fica fora do resumo do pedido, e a resposta guardada leva a revisão já gravada: repetir a mesma chave não dá `412`.
+- A revisão esperada é conferida no registro lido pelo próprio comando, e a gravação é condicionada à versão dele, sem segunda leitura.
+- **Papel atribuído durante a exclusão**: a atribuição grava, na mesma transação do vínculo, uma marca no item do papel, sem mudar a revisão dele, e a exclusão é condicionada à versão e à marca lidas. A atribuição de um papel já excluído falha, e a exclusão de um papel atribuído responde `409 role_in_use`.
+- Dispensadas, com `x-revision-exempt` no contrato: `PUT` e `DELETE /platform-admins/{personId}` e `PUT /me/recent-workspaces/{id}`.
+- Limite aceito: a leitura do espaço, do papel e do grupo é eventualmente consistente, e um comando logo depois de uma gravação pode responder `412` sem outra edição; repetir a leitura resolve.
