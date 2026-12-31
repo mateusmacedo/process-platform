@@ -362,14 +362,44 @@
       "expression": "etapas.pedido.urgente == false"
     },
     {
-      "name": "ramo: valor calculado sai como texto",
+      "name": "ramo: valor calculado com cara de número sai sem aspas",
       "target": "branch",
       "stepKey": "pedido",
       "dataKey": "total",
       "fieldType": "computed",
       "operator": ">",
       "value": "10",
-      "expression": "etapas.pedido.total > \"10\""
+      "expression": "etapas.pedido.total > 10"
+    },
+    {
+      "name": "ramo: valor calculado verdadeiro ou falso sai sem aspas",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "total",
+      "fieldType": "computed",
+      "operator": "==",
+      "value": "true",
+      "expression": "etapas.pedido.total == true"
+    },
+    {
+      "name": "ramo: valor calculado com zero à esquerda é um código",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "total",
+      "fieldType": "computed",
+      "operator": "==",
+      "value": "0123",
+      "expression": "etapas.pedido.total == \"0123\""
+    },
+    {
+      "name": "ramo: valor calculado em texto sai entre aspas",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "total",
+      "fieldType": "computed",
+      "operator": "==",
+      "value": "aprovado",
+      "expression": "etapas.pedido.total == \"aprovado\""
     },
     {
       "name": "ramo: caminho dentro de um objeto da carga",

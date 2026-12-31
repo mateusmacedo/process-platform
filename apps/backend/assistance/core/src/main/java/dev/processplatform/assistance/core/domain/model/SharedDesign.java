@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Stream;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import java.util.Map;
 import java.util.Set;
@@ -35,7 +36,8 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * NOTE: o bloco e o campo saem com a chave escrita, mesmo quando o desenho a
  * deixa por conta do nome, porque a condição atual os cita por ela. A etapa
  * que se repete sai com essa marca, sem a expressão que a repete, porque a
- * marca muda as saídas dela e o que se pode ler.
+ * marca muda as saídas dela e o que se pode ler. O subprocesso sai com as
+ * chaves dos dados que devolve, sem a expressão que calcula cada um.
  *
  * <p>
  * INVARIANT: no pedido sem seleção, o recorte guarda também o responsável, os
@@ -136,6 +138,9 @@ final class SharedDesign {
     if (node.kind() == NodeKind.WAIT_EVENT && isTimed(node)) {
       data = data.with(NodeField.EVENT_DEFINITIONS, TIMED);
     }
+    if (node.kind() == NodeKind.SUBPROCESS) {
+      data = data.with(NodeField.DATA_OUTPUTS, outputKeysOf(node));
+    }
     for (NodeField field : allowed) {
       if (node.data().has(field)) {
         data = data.with(field, valueOf(node, field, keepsRuleOf));
@@ -143,6 +148,12 @@ final class SharedDesign {
     }
     return new Node(node.id(), node.kind(), node.label(), null,
         node.parentId(), data);
+  }
+
+  private static List<DataMapping> outputKeysOf(Node node) {
+    return node.data().dataOutputs().stream()
+        .map(output -> new DataMapping(output.id(), output.key(), ""))
+        .toList();
   }
 
   private boolean isTimed(Node node) {

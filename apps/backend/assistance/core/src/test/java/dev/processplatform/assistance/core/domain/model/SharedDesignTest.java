@@ -27,6 +27,7 @@ import dev.processplatform.inference.domain.model.InferenceProvider;
 import dev.processplatform.inference.domain.model.LoopLimits;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Candidate;
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
@@ -60,6 +61,19 @@ class SharedDesignTest {
       "vaza-expressao", "vaza-prazo", "vaza-descricao-do-bloco",
       "vaza-resultado-esperado", "vaza-compensacao", "vaza-raia-id",
       "vaza-raia-nome", "vaza-erro-id", "vaza-erro-nome", "vaza-erro-codigo");
+
+  @Test
+  void sharesTheKeysThatASubprocessReturnsWithoutTheirExpressions() {
+    Node called = Node.of("analise", NodeKind.SUBPROCESS, "Análise")
+        .with(NodeField.DATA_OUTPUTS, List
+            .of(new DataMapping("o1", "total", "etapas.soma.segredo")));
+
+    Graph shared = SharedDesign.of(SuggestionIntent.DESCRIBE_PROCESS,
+        SuggestionSelection.nothing(), Graph.of(List.of(called), List.of()));
+
+    assertEquals(List.of(new DataMapping("o1", "total", "")),
+        shared.node("analise").orElseThrow().data().dataOutputs());
+  }
 
   @Test
   void sharesTheWholeLevelToDescribeAProcess() {

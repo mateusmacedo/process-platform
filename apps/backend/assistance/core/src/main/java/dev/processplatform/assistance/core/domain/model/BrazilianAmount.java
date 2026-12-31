@@ -23,6 +23,10 @@ final class BrazilianAmount {
       BigDecimal.valueOf(1_000), "milhão", BigDecimal.valueOf(1_000_000),
       "milhões", BigDecimal.valueOf(1_000_000));
 
+  private static final Pattern RESEMBLING = Pattern
+      .compile("(?:r\\$\\s*)?[+-]?\\d[\\d.,]*(?:\\s*(?:mil|milhão|milhões))?");
+  private static final Pattern PLAIN = Pattern.compile("-?\\d+");
+
   private BrazilianAmount() {
   }
 
@@ -40,6 +44,13 @@ final class BrazilianAmount {
         ? SCALES.get(parts.group(3))
         : scaled(parts.group(1), parts.group(2));
     return Optional.of(amount.stripTrailingZeros().toPlainString());
+  }
+
+  /** Parece um número que precisa ser interpretado, e não só dígitos. */
+  static boolean resemblesAmount(String written) {
+    String text = written.strip().toLowerCase(Locale.ROOT);
+    return RESEMBLING.matcher(text).matches()
+        && !PLAIN.matcher(text).matches();
   }
 
   /** O número canônico escrito em português, com vírgula decimal ("999,99"). */

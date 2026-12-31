@@ -22,6 +22,8 @@ final class StepBlocks {
   static final String DATE = "date";
   static final String CHOICE = "choice";
   static final String CHECKBOX = "checkbox";
+  /** O dado que uma expressão calcula, sem tipo declarado no desenho. */
+  static final String COMPUTED = "computed";
   static final String GROUP = "group";
 
   static final List<String> FIELD_TYPES = List.of(TEXT, LONG_TEXT, NUMBER,

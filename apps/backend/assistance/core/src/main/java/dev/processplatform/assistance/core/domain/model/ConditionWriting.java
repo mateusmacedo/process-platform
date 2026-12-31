@@ -49,6 +49,8 @@ public final class ConditionWriting {
   private static final Pattern FIELD_COMPARISON = Pattern
       .compile("^" + FORM_ROOT + "\\.(" + DATA_PATH + ")" + COMPARED);
   private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?");
+  private static final Pattern CALCULATED_NUMBER = Pattern
+      .compile("-?(?:0|[1-9]\\d*)(?:\\.\\d+)?");
   private static final Pattern QUOTED = Pattern.compile(
       "\"(?:[^\"\\\\\\x00-\\x1f]|\\\\[\"\\\\/bfnrt]|\\\\u[0-9a-fA-F]{4})*\"");
   private static final Pattern ESCAPE = Pattern
@@ -129,8 +131,22 @@ public final class ConditionWriting {
       case StepBlocks.NUMBER -> new BigDecimal(value).stripTrailingZeros()
           .toPlainString();
       case StepBlocks.CHECKBOX -> value;
+      case StepBlocks.COMPUTED -> literalByValue(value);
       default -> quoted(value);
     };
+  }
+
+  /**
+   * WHY: o dado calculado não declara o tipo, então ele vem do próprio valor;
+   * o número com zero à esquerda é um código, e segue como texto.
+   */
+  private static String literalByValue(String value) {
+    if ("true".equals(value) || "false".equals(value)) {
+      return value;
+    }
+    return CALCULATED_NUMBER.matcher(value).matches()
+        ? literal(StepBlocks.NUMBER, value)
+        : quoted(value);
   }
 
   /** O texto entre aspas com os escapes do JSON, como o painel o escreve. */
