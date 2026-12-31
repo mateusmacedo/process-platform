@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
-import type { ValidationIssue } from '@/shared/api/process-contract';
+import type {
+  ValidationIssue,
+  ValidationResult,
+} from '@/shared/api/process-contract';
 import { payloadOfText } from '../document-payload';
 import type { ProcessDocument } from '../model/document';
 import { serializeDocument } from '../model/draft';
@@ -15,7 +18,23 @@ export interface DataDiagnosisParams {
 
 interface Answer {
   readonly documentText: string;
-  readonly issues: readonly ValidationIssue[];
+  readonly result: ValidationResult;
+}
+
+/** Os problemas do nível aberto: os de dentro de um subprocesso vêm separados dos do desenho principal. */
+function issuesAt(
+  { issues, levels }: ValidationResult,
+  levelPath: readonly string[],
+): readonly ValidationIssue[] {
+  if (levelPath.length === 0) {
+    return issues;
+  }
+  const opened = levels.find(
+    ({ path }) =>
+      path.length === levelPath.length &&
+      path.every((step, index) => step === levelPath[index]),
+  );
+  return opened?.issues ?? [];
 }
 
 /** O dado inexistente que a validação aponta no desenho de agora. */
@@ -29,13 +48,13 @@ export function useDataDiagnosis({
 
   const validate = useEffectEvent(async (text: string) => {
     const reply = await validator?.(payloadOfText(text) ?? {});
-    return reply?.ok ? reply.value.issues : undefined;
+    return reply?.ok ? reply.value : undefined;
   });
   useEffect(() => {
     let current = true;
-    void validate(documentText).then((issues) => {
-      if (current && issues !== undefined) {
-        setAnswer({ documentText, issues });
+    void validate(documentText).then((result) => {
+      if (current && result !== undefined) {
+        setAnswer({ documentText, result });
       }
     });
     return () => {
@@ -46,5 +65,9 @@ export function useDataDiagnosis({
   if (answer?.documentText !== documentText) {
     return null;
   }
-  return diagnoseData({ document, issues: answer.issues, levelPath });
+  return diagnoseData({
+    document,
+    issues: issuesAt(answer.result, levelPath),
+    levelPath,
+  });
 }
