@@ -39,17 +39,17 @@ Os pontos vêm da comparação com issues já feitas (#228, com 13; #124 e #10, 
 
 ### Correções da Maturidade do produto que entram junto
 
-Escolha do mantenedor de 31/12/2026, às 11:05 (entrada 23 do relatório). São 63 pontos, fora dos 92 da tabela.
+Só entra o que afeta os agentes: definição do mantenedor de 31/12/2026, às 13:19 (entrada 64 do relatório), que reduziu a escolha das 11:05 (entrada 23).
 
-| Correção                                                                                                             | Pontos | Entra antes da parte                  |
-| -------------------------------------------------------------------------------------------------------------------- | -----: | ------------------------------------- |
-| [#323](https://github.com/mateusmacedo/process-platform/issues/323) edição simultânea                                |     13 | 1                                     |
-| [#324](https://github.com/mateusmacedo/process-platform/issues/324) registro de mudanças só do que a pessoa pode ler |      5 | 3                                     |
-| [#327](https://github.com/mateusmacedo/process-platform/issues/327) escritas simultâneas                             |      8 | 3                                     |
-| [#329](https://github.com/mateusmacedo/process-platform/issues/329) evento, lote e gravação sem registro             |      8 | 6                                     |
-| [#348](https://github.com/mateusmacedo/process-platform/issues/348) migração de execuções                            |     13 | 7                                     |
-| [#344](https://github.com/mateusmacedo/process-platform/issues/344) hierarquia na conclusão dos cartões              |      8 | 9                                     |
-| [#355](https://github.com/mateusmacedo/process-platform/issues/355) o que resta: contraste, janelas e consultas      |      8 | nenhuma; em paralelo, bloqueia a #282 |
+| Correção                                                                                                             | O que entra                                                                         | Entra antes da parte |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------- |
+| [#323](https://github.com/mateusmacedo/process-platform/issues/323) edição simultânea                                | Inteira                                                                             | 1                    |
+| [#324](https://github.com/mateusmacedo/process-platform/issues/324) registro de mudanças só do que a pessoa pode ler | Inteira                                                                             | 3                    |
+| [#327](https://github.com/mateusmacedo/process-platform/issues/327) escritas simultâneas                             | Inteira                                                                             | 3                    |
+| [#329](https://github.com/mateusmacedo/process-platform/issues/329) evento, lote e gravação sem registro             | Só o barramento: fila de falha, nova tentativa, idade da mensagem, alerta e reenvio | 6, dentro da #291    |
+| [#344](https://github.com/mateusmacedo/process-platform/issues/344) hierarquia na conclusão dos cartões              | Só a barreira da etapa delegada na automação                                        | 9, dentro da #294    |
+
+Saíram a [#348](https://github.com/mateusmacedo/process-platform/issues/348) (migração) e a [#355](https://github.com/mateusmacedo/process-platform/issues/355) (acabamento do painel), que não afetam os agentes.
 
 ## Desenho
 
@@ -127,3 +127,6 @@ Distribuição automática por fila, outras ferramentas para o agente, perfil qu
 - 31/12/2026: passo 1.2 concluído: esquema do perfil, perfil `purpose-triage.v1` e índice dos publicados em `packages/contracts/agent-profiles`, conferidos pelo `check-contracts` (58 testes; 32 esquemas, 410 exemplos, 4 atividades e 1 perfil).
 - 31/12/2026: a sobrescrita sem aviso do `access` (#323) foi reproduzida na `main`: os 8 testes de `ConcurrentEditTest` falham sobre a `d53da60bb`.
 - 31/12/2026: as outras correções também foram reproduzidas na `main`: `task` (8 testes, #323 e #324), `board` e as libs dele (6, #323 e #327) e `run` (1, #327: o sinal repetido depois do recomeço era aplicado de novo). Com o código novo, os testes de `access`, `task`, `board` e `run` passam; nove falhas da primeira rodada eram dos próprios testes novos e foram corrigidas neles.
+- 31/12/2026: às 13:19, o mantenedor limitou as correções da Maturidade do produto ao que afeta os agentes. Saíram a #348 e a #355; a #329 e a #344 entram só na parte que afeta (entrada 64 do relatório).
+- 31/12/2026: passos 1.3 a 1.8 concluídos: cadastro do agente no `access` e na lib `agent-profiles`, sete rotas no BFF, seção "Agentes" na página do espaço, recusas, linhas de log e documentação. Os testes de `agent-profiles`, `access-core`, `access` e `access-consumer` passam com a cobertura exigida; o e2e fica com a esteira.
+- 31/12/2026: às 13:31, o mantenedor pediu a entrega primeiro e o teste pago só no fim. Combinado com a sessão jarvis: uma rodada só para a #277 e a #293, no mesmo teto de US$ 20, ainda intacto, com um livro-caixa único (entrada 65 do relatório).

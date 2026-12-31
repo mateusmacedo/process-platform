@@ -480,3 +480,48 @@ Vieram do agente, com as opções no retorno dele; quem orquestra as leu e mante
 - **Escolhida**: 3.
 - **Por quê**: cada correção sai num commit próprio, sem parar os agentes nem mexer nos arquivos que eles editam.
 - **Fonte**: `lefthook.yml` (`stage_fixed`).
+
+### 61. Situação da supervisora no resumo do agente (#286)
+
+- **Questão**: a tela precisa avisar da supervisora que já não pode responder, e nada do que ela lê diz se a conta está desativada.
+- **Opções**: 1) avisar só na edição; 2) a tela ler o detalhe de cada agente, que não resolve a conta desativada e custa um pedido por agente; 3) o `access` calcular a situação e devolvê-la no resumo.
+- **Escolhida**: 3, em `supervisorStatus`, sem o nome da pessoa.
+- **Por quê**: a regra de quem pode supervisionar fica num lugar só, a lista custa um pedido e quem desenha o processo também vê que o agente está parado.
+- **Fonte**: [retorno do painel](./GH-285-levantamento/retornos/agentes-painel.md), "Lacuna do contrato".
+
+### 62. Código próprio para o nome de agente repetido (#286)
+
+- **Questão**: o contrato mandava usar o erro do agrupamento.
+- **Opções**: 1) `group_name_taken`; 2) `agent_name_taken`.
+- **Escolhida**: 2, e o contrato mudou.
+- **Por quê**: as recusas são contadas por código; com o do agrupamento, as de agente ficariam escondidas, e a tela precisaria de exceção.
+- **Fonte**: `rest-errors` (`RequestRefusals`); [retorno do `access`](./GH-285-levantamento/retornos/agentes-access.md).
+
+### 63. Escolhas da construção do cadastro de agentes (#286)
+
+Vieram dos agentes, com as opções nos retornos; quem orquestra as leu e manteve.
+
+- **Corrida entre cadastrar o agente e remover a supervisora**: marca no vínculo do membro, sem mudar a revisão dele; quem perde recebe `412`.
+- **Recorte**: guardado na ordem do perfil, com no máximo 30 itens por lista na borda.
+- **Conferência comum do cadastro e da edição**: classe `AgentAdmissions`, compartilhada pelos dois casos de uso.
+- **Catálogo de perfis**: lido na partida; arquivo quebrado impede o serviço de subir.
+- **Tela**: aba "Agentes" no espaço, com formulário em janela; o digitado fica separado do que foi lido, e nada se perde numa recusa; a edição mantém a versão gravada do perfil.
+- **Simulado do e2e**: lê o catálogo publicado e confere a permissão de administrar.
+- **Fonte**: os dois retornos citados acima.
+
+### 64. Da Maturidade do produto, só o que afeta os agentes
+
+- **Decisão do mantenedor**, em 31/12/2026, às 13:19: "os itens de maturidade devem ser implementados somente se causam impacto no milestone de agentes de operação, caso contrario priorizar o milestone de agentes de operação". Muda a entrada 23.
+- **Aplicação, feita pelo assistente issue por issue**:
+  - #323, #324 e #327: ficam. A pessoa e o agente disputam a mesma tarefa. Já estavam escritas.
+  - #329: fica só a parte do barramento (fila de falha, nova tentativa, idade da mensagem com o consumidor parado, alerta e reenvio), porque o executor recebe o trabalho por evento. Sai o lote de migração, o arquivo da decisão e a gravação repetida.
+  - #344: fica só a barreira da etapa delegada no movimento feito por automação, porque a automação poderia concluir o cartão com a etapa do agente aberta. Sai a contagem e a conclusão pela hierarquia.
+  - #348: sai. A parte 7 já trata a tarefa migrada, que nasce sem concessão.
+  - #355: sai. É acabamento do painel e só bloqueia a #282, da operação assistida.
+- **Consequência**: a #329 e a #344 seguem abertas na milestone 38 com o restante, e as duas partes que ficam são entregues dentro da #291 e da #294.
+- **Fonte**: corpo das issues, lido em 31/12/2026; partes 6, 7 e 9 do plano.
+
+### 65. Entrega primeiro, e teste pago só no fim
+
+- **Decisão do mantenedor**, em 31/12/2026, às 13:31: "priorizar entrega da milestone da feature, com esteira de ci ok, ferramentas de verificação ok como testes e demais itens. não precisa ficar revisando sem necessidade, muito menos executando teste que gastam recursos de creditos de token das keys, tentar deixar para o mais tarde possivel, combinar com jarvis a possibilidade de fazer os dela juntos".
+- **Aplicação**: a prova de cada parte é a esteira verde e os testes; nenhuma revisão a mais. Até a parte 8, o executor é provado com o fornecedor simulado. A avaliação com as chaves é uma rodada só, no fim, junto com a da #277 se a outra sessão puder esperar. A sessão jarvis aceitou às 13:36: nenhuma chamada paga foi feita até agora, e a rodada sai de uma cópia só do repositório, com o livro-caixa `apps/backend/assistance/consumer/evaluation/spend.json`.

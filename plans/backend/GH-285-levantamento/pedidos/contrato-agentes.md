@@ -17,13 +17,13 @@ Vale para o `access`, o BFF e o painel. Segue o contrato da revisão (`contrato-
 ## Formatos
 
 - `Profile`: `name`, `version`, `title`, `description`, `objective`, `capability`, `reads` e `writes` (`id`, `title`, `description`, `type` e, só em `writes`, `quotedFrom`), `actions`. As instruções ao modelo e os motivos de devolução não saem na rota: a tela não os usa.
-- `AgentSummary`: `id`, `name`, `status` (`active` ou `suspended`), `profile` (`name`, `version`, `title`), `reads`, `writes` e `actions` (listas de ids). O recorte vai no resumo porque quem desenha e publica o processo, sem administrar o espaço, precisa dele para não passar do limite do agente.
+- `AgentSummary`: `id`, `name`, `status` (`active` ou `suspended`), `profile` (`name`, `version`, `title`), `reads`, `writes` e `actions` (listas de ids) e `supervisorStatus` (`active`, `pending`, `inactive`, com a conta desativada, ou `absent`, fora do espaço), calculado na leitura. O recorte vai no resumo porque quem desenha e publica o processo, sem administrar o espaço, precisa dele para não passar do limite do agente.
 - `Agent`: o resumo e mais `supervisorId`, `provider` (`anthropic` ou `openai`) e `revision`.
 - Corpo do `POST` e do `PUT`: `name`, `supervisorId`, `profile` (`name` e `version`), `provider`, `reads`, `writes`, `actions`. O `PUT` troca o cadastro inteiro. A situação não entra: nasce `active`, e suspender é da #292.
 
 ## Regras
 
-1. O nome é único entre os agentes do espaço, com a mesma normalização e o mesmo erro do nome de agrupamento.
+1. O nome é único entre os agentes do espaço, com a mesma normalização do nome de agrupamento e erro próprio, `409 agent_name_taken`.
 2. A supervisora é membro **ativo** do espaço, com a conta ativa. Fora disso, `400 invalid_input` com o campo `supervisorId`.
 3. O perfil e a versão existem no catálogo. Fora disso, `400` com o campo `profile`.
 4. `reads`, `writes` e `actions` são recortes do que o perfil declara, cada um com ao menos um item e sem repetição. O dado com `quotedFrom` só entra com a fonte dele em `reads`. Fora disso, `400` com o campo.
