@@ -34,7 +34,9 @@ final class ToolAnswering {
   private final List<CallRecord> calls = new ArrayList<>();
   private int reads;
   private int parts;
-  private int refusalsInARow;
+  private boolean answeredInTurn;
+  private boolean refusedInTurn;
+  private int refusedTurnsInARow;
 
   ToolAnswering(Map<String, RegisteredTool> tools, TurnGate gate,
       LoopLimits limits) {
@@ -120,19 +122,34 @@ final class ToolAnswering {
     exchanges.add(new ToolExchange(call, result));
     calls.add(new CallRecord(toolName,
         result.refused() ? result.refusalCode() : CallRecord.ANSWERED));
-    countRefusal(result);
-    if (refusalsInARow >= limits.consecutiveRefusals()) {
-      return LoopRun
-          .stop(new LoopRun.Stop(LoopEnd.REPEATED_REFUSALS, NO_REASON));
-    }
+    noteInTurn(result);
     return LoopRun.carryOn();
   }
 
-  private void countRefusal(ToolResult result) {
+  private void noteInTurn(ToolResult result) {
     if (!result.refused()) {
-      refusalsInARow = 0;
+      answeredInTurn = true;
     } else if (!CALL_LIMIT_REACHED.equals(result.refusalCode())) {
-      refusalsInARow++;
+      refusedInTurn = true;
     }
+  }
+
+  /**
+   * Fecha a volta e diz se as recusas encerram o laço.
+   *
+   * <p>
+   * WHY: o modelo só lê as recusas na volta seguinte. Contar cada chamada
+   * encerraria quem repete o mesmo engano numa resposta só, sem a chance de
+   * corrigir.
+   */
+  boolean endsOnRefusalsAfterTurn() {
+    if (answeredInTurn) {
+      refusedTurnsInARow = 0;
+    } else if (refusedInTurn) {
+      refusedTurnsInARow++;
+    }
+    answeredInTurn = false;
+    refusedInTurn = false;
+    return refusedTurnsInARow >= limits.consecutiveRefusals();
   }
 }

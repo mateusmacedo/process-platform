@@ -5,6 +5,9 @@ import java.util.Objects;
 
 /**
  * Os limites de um laço. Numa nova tentativa, o serviço passa o que sobrou.
+ *
+ * @param consecutiveRefusals
+ *          quantas voltas seguidas só com recusa encerram o laço
  */
 public record LoopLimits(int turns, int reads, int parts,
     int consecutiveRefusals, Duration readTimeout) {
