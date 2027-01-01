@@ -748,7 +748,7 @@ abstract class HttpTurnInferenceContract extends TurnInferenceContract {
     assertNoLeak(inference.toString() + settings(fake.endpoint()) + end);
   }
 
-  private static void assertNoLeak(String text) {
+  static void assertNoLeak(String text) {
     assertFalse(text.contains(CountingKey.MARKER), text);
     assertFalse(text.contains(REQUEST_MARKER), text);
     assertFalse(text.contains(ANSWER_MARKER), text);

@@ -44,21 +44,26 @@ final class ProviderFailures {
    */
   static Optional<TurnStatus> status(InferenceProvider provider,
       Throwable failure) {
+    Optional<StreamFailure> streamed = find(StreamFailure.class, failure);
+    if (streamed.isPresent()) {
+      return ofStream(provider, streamed.get());
+    }
+    Optional<String> billing = billingReason(failure);
     OptionalInt http = httpStatus(failure);
     Optional<TurnStatus> status = http.isPresent()
-        ? ofHttp(http.getAsInt())
+        ? ofHttp(http.getAsInt(), billing.isPresent())
         : ofConnection(failure);
     warn(provider, status.map(TurnStatus::name).orElse(UNKNOWN),
         http.isPresent()
             ? String.valueOf(http.getAsInt())
             : NO_HTTP_STATUS,
-        failure.getClass().getSimpleName());
+        billing.orElse(failure.getClass().getSimpleName()));
     return status;
   }
 
   static OptionalInt httpStatus(Throwable failure) {
-    return causes(failure).filter(HttpException.class::isInstance)
-        .mapToInt(cause -> ((HttpException) cause).statusCode())
+    return find(HttpException.class, failure).stream()
+        .mapToInt(HttpException::statusCode)
         .findFirst();
   }
 
@@ -73,11 +78,36 @@ final class ProviderFailures {
         provider.value(), status, httpStatus, cause);
   }
 
-  // WHY: o redirecionamento não é seguido e diz que o endereço está errado; o
+  // WHY: o fornecedor já aceitou o pedido; só a recusa de cobrança sem nada
+  // gerado garante custo zero. As demais seguem sem fim, com a reserva.
+  private static Optional<TurnStatus> ofStream(InferenceProvider provider,
+      StreamFailure failure) {
+    boolean refused = FailureReason.isBilling(failure.reason())
+        && !failure.generated();
+    Optional<TurnStatus> status = refused
+        ? Optional.of(TurnStatus.MISCONFIGURED)
+        : Optional.empty();
+    warn(provider, status.map(TurnStatus::name).orElse(UNKNOWN),
+        NO_HTTP_STATUS, failure.reason());
+    return status;
+  }
+
+  // WHY: a mensagem da falha HTTP é o corpo da resposta.
+  private static Optional<String> billingReason(Throwable failure) {
+    return find(HttpException.class, failure)
+        .map(http -> FailureReason.of(http.getMessage()))
+        .filter(FailureReason::isBilling);
+  }
+
+  // WHY: o 429 também é falta de crédito, e essa não passa com a espera. O
+  // redirecionamento não é seguido e diz que o endereço está errado; o
   // 408 diz que o fornecedor não recebeu o pedido inteiro.
-  private static Optional<TurnStatus> ofHttp(int status) {
+  private static Optional<TurnStatus> ofHttp(int status,
+      boolean billing) {
     if (status == TOO_MANY_REQUESTS) {
-      return Optional.of(TurnStatus.LIMITED);
+      return Optional.of(billing
+          ? TurnStatus.MISCONFIGURED
+          : TurnStatus.LIMITED);
     }
     if (status >= SERVER_ERROR || status == REQUEST_TIMEOUT) {
       return Optional.of(TurnStatus.UNAVAILABLE);
@@ -99,6 +129,12 @@ final class ProviderFailures {
     return neverSent
         ? Optional.of(TurnStatus.UNAVAILABLE)
         : Optional.empty();
+  }
+
+  private static <T extends Throwable> Optional<T> find(Class<T> type,
+      Throwable failure) {
+    return causes(failure).filter(type::isInstance).map(type::cast)
+        .findFirst();
   }
 
   private static Stream<Throwable> causes(Throwable failure) {
