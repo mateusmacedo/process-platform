@@ -9,6 +9,6 @@ public enum TurnStatus {
   OUT_OF_SHAPE,
   LIMITED,
   UNAVAILABLE,
-  /** Credencial recusada ou modelo inexistente: repetir não resolve. */
+  /** Credencial, cobrança ou modelo recusado: repetir não resolve. */
   MISCONFIGURED
 }

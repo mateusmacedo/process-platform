@@ -59,7 +59,7 @@ public class UseCases {
       272_000, 200, 150);
 
   private static final AnswerLimits LIMITS = new AnswerLimits(2,
-      Duration.ofSeconds(45), Duration.ofSeconds(1), 4_000,
+      Duration.ofSeconds(45), Duration.ofSeconds(1), 8_000,
       new LoopLimits(70, 8, 60, 3, Duration.ofSeconds(2)), 8_000, 60_000,
       Duration.ofSeconds(2));
 
