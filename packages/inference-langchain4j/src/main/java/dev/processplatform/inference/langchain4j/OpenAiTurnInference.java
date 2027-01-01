@@ -31,7 +31,7 @@ public final class OpenAiTurnInference extends LangChain4jTurnInference {
   StreamingChatModel model(String apiKey) {
     OpenAiResponsesStreamingChatModel.Builder builder = OpenAiResponsesStreamingChatModel
         .builder()
-        .httpClientBuilder(httpClient())
+        .httpClientBuilder(WatchedHttpClient.builder(httpClient()))
         .baseUrl(settings().endpoint().toString())
         .apiKey(apiKey)
         .modelName(settings().modelName())
