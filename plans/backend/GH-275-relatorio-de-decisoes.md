@@ -1451,3 +1451,25 @@ A sessão friday conferiu pela tela, em modo determinístico, o fluxo inteiro co
 - **Pedido encerrado que continua "Na fila"**. **Opções**: 1) corrigir na origem comum das telas; ganha: vale para regra, processo e campo da tarefa; 2) corrigir só na regra, onde foi visto; perde: o mesmo estado é usado nas outras; 3) deixar para depois do piloto; perde: quebra na tela o critério #275.5. Escolhida: 1.
 - **Limite de 10 s do BFF na partida a frio**: fica como está, pela decisão 179.
 - **Aviso que cita a chave ao lado do rótulo parecido**. **Opções**: 1) mudar o texto agora; perde: o caso foi provocado, e não se sabe o que um modelo real cita; 2) rever com as respostas da rodada paga. Escolhida: 2.
+
+### 186. A rodada paga foi liberada (01/01/2027, 14:24)
+
+- **Questão**: gastar até US$ 20 na avaliação da #277, que a ordem de 31/12, às 13:25, tinha suspendido (entrada 174).
+- **Opções**: 1) pode gastar: um caso só primeiro, para confirmar as chaves, e depois uma passada em cada modelo; 2) fechar a milestone sem a rodada; perde: a plataforma só responde com textos de teste; 3) ainda não.
+- **Escolhida**: 1, pelo mantenedor. Uma repetição a mais só com novo aval dele, depois de ver o gasto.
+
+### 187. O laço julga as recusas no fim da resposta (01/01/2027, 14:55)
+
+- **Questão**: a passada do `claude-sonnet-5-6` parou no `D-01/1`. O modelo pôs três campos no Início, que não aceita formulário, numa resposta só. O laço contou três recusas seguidas e cortou a resposta antes de o modelo ler a primeira. O gasto dessa volta não chegou, a reserva ficou presa, e a avaliação leu isso como queda do fornecedor.
+- **Opções**: 1) subir o limite de 3; perde: só adia, porque uma resposta pode trazer dezenas de chamadas; 2) contar respostas seguidas só com recusa, no fim de cada uma; ganha: o modelo lê a recusa antes de ser encerrado, e o gasto real é anotado; perde: o fornecedor gera a resposta até o fim, dentro do limite de saída; 3) manter o corte e só ensinar a avaliação a seguir; perde: a pessoa continuaria recebendo erro num engano que o modelo corrige.
+- **Escolhida**: 2. Muda a entrada 83 só para `REPEATED_REFUSALS`; o `PART_LIMIT` continua cortando na hora.
+- **O que continua valendo**: toda chamada conta em leituras e partes, `call_limit_reached` fica fora da conta, e as recusas que encerram vão no histórico.
+- **Testes que mudam**: os que fixavam três recusas numa volta só passam a fixar três voltas; o motivo é esta decisão.
+- **Fica para depois da passada**: a recusa diz só `out_of_contract`, e a instrução não diz que o Início não tem formulário. Mudar o que o modelo lê com um caso só seria ajustar sem evidência; decide-se com a lista inteira de reprovações.
+
+### 188. A OpenAI recusou por falta de crédito (01/01/2027, 14:44)
+
+- **Questão**: o `gpt-6.2-sol` falhou no `B-01` com `UNKNOWN`. A mensagem da OpenAI, vista por um registro temporário já retirado, é "You have no credits remaining".
+- **Opções**: 1) parar as chamadas à OpenAI até o mantenedor pôr crédito ou decidir só com o Sonnet; 2) insistir; perde: cada tentativa prende uma reserva no livro-caixa.
+- **Escolhida**: 1.
+- **Achados, sem correção agora**: a falta de crédito aparece no log como `UNKNOWN` com `cause=RuntimeException`, e quem opera não vê o motivo; e o nome do segredo em `models.properties` não é aceito pelo Floci no `GetSecretValue`, só o ARN completo, o que prendeu uma reserva em cada modelo.
