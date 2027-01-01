@@ -155,25 +155,27 @@ class ToolLoopRefusalTest {
   }
 
   @Test
-  void endsOnTooManyRefusalsInARow() {
+  void letsTheModelReadTheRefusalsOfOneTurnBeforeEnding() {
     script(requested("1", "nope", id("a")),
         requested("2", "add_step", Map.of()),
-        requested("3", "nope", id("c")), requested("4", "add_step", id("d")));
+        requested("3", "nope", id("c")), requested("4", "nope", id("d")));
+    script(requested("5", "add_step", id("e")));
 
     LoopReport report = run(LIMITS);
 
-    assertEquals(LoopEnd.REPEATED_REFUSALS, report.end());
-    assertEquals(
-        List.of("unknown_tool", "invalid_arguments", "unknown_tool"),
-        outcomes(report));
-    assertEquals(List.of(), bench.part.calls);
+    assertEquals(LoopEnd.FINISHED, report.end());
+    assertEquals(List.of("unknown_tool", "invalid_arguments", "unknown_tool",
+        "unknown_tool", CallRecord.ANSWERED), outcomes(report));
+    assertEquals(List.of(id("e")), bench.part.calls);
   }
 
   @Test
-  void startsCountingAgainAfterAnAnsweredCall() {
-    script(requested("1", "nope", id("a")), requested("2", "nope", id("b")),
-        requested("3", "add_step", id("c")), requested("4", "nope", id("d")),
-        requested("5", "nope", id("e")));
+  void startsCountingAgainAfterATurnWithAnAnsweredCall() {
+    script(requested("1", "nope", id("a")));
+    script(requested("2", "nope", id("b")));
+    script(requested("3", "add_step", id("c")),
+        requested("4", "nope", id("d")));
+    script(requested("5", "nope", id("e")));
 
     LoopReport report = run(LIMITS);
 
@@ -185,8 +187,8 @@ class ToolLoopRefusalTest {
   void countsTheRefusalOfTheToolItself() {
     bench.part.answer = arguments -> Uni.createFrom()
         .item(ToolResult.refused("unknown_reference"));
-    script(requested("1", "add_step", id("a")),
-        requested("2", "add_step", id("b")));
+    script(requested("1", "add_step", id("a")));
+    script(requested("2", "add_step", id("b")));
 
     LoopReport report = run(limits(10, 8, 60, 2));
 
@@ -197,10 +199,10 @@ class ToolLoopRefusalTest {
 
   @Test
   void doesNotCountTheCallLimitAsARepeatedRefusal() {
-    script(requested("1", "read_step", id("a")),
-        requested("2", "read_step", id("b")),
-        requested("3", "read_step", id("c")),
-        requested("4", "read_step", id("d")));
+    script(requested("1", "read_step", id("a")));
+    script(requested("2", "read_step", id("b")));
+    script(requested("3", "read_step", id("c")));
+    script(requested("4", "read_step", id("d")));
 
     LoopReport report = run(limits(10, 1, 60, 2));
 
@@ -294,7 +296,7 @@ class ToolLoopRefusalTest {
   }
 
   @Test
-  void countsTheRefusalsInARowAcrossTurns() {
+  void endsAfterTooManyRefusedTurnsInARowAndSettlesTheLastOne() {
     script(requested("1", "nope", id("a")));
     script(requested("2", "nope", id("b")));
     script(requested("3", "nope", id("c")));
@@ -303,7 +305,7 @@ class ToolLoopRefusalTest {
 
     assertEquals(LoopEnd.REPEATED_REFUSALS, report.end());
     assertEquals(3, report.turns());
-    assertEquals(List.of(1, 2), bench.gate.settledTurns);
+    assertEquals(List.of(1, 2, 3), bench.gate.settledTurns);
   }
 
   @Test

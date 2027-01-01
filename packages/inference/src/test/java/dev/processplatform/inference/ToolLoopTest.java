@@ -137,8 +137,10 @@ class ToolLoopTest {
 
   @Test
   void handsOverTheRefusalsThatEndedIt() {
-    bench.inference.scripted.add(turnWith(requested("1", "nope", id("a")),
-        requested("2", "nope", id("b")), requested("3", "nope", id("c"))));
+    for (String callId : List.of("1", "2", "3")) {
+      bench.inference.scripted
+          .add(turnWith(requested(callId, "nope", id(callId))));
+    }
 
     LoopOutcome outcome = bench.loop(LIMITS).execute(request()).await()
         .atMost(PATIENCE);

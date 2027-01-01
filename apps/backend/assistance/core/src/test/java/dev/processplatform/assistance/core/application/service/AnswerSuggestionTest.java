@@ -397,25 +397,36 @@ class AnswerSuggestionTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"70, 1, 3, answer_too_long", "1, 60, 3, answer_too_long",
-      "70, 60, 1, out_of_contract"})
-  void failsWithTheReasonOfTheLimitThatStoppedTheLoop(int turns, int parts,
-      int refusals, String outcome) {
+  @CsvSource({"70, 1", "1, 60"})
+  void failsAsTooLongWhenTheTurnsOrThePartsRunOut(int turns, int parts) {
     bench.limitedTo(AnswerFixtures.limits(
-        new LoopLimits(turns, 8,
-            parts, refusals, Duration.ofSeconds(2)),
+        new LoopLimits(turns, 8, parts, 3, Duration.ofSeconds(2)),
         8_000, 60_000));
     Suggestion pending = scenario.pending();
     bench.tools.holding("good", Parts.comparison("valor", "5000"))
-        .holding("again", Parts.comparison("valor", "6000"))
-        .holding("bad", Parts.comparison("total", "5000"));
-    String second = refusals == 1 ? "bad" : "again";
-    model.then(deliver("good"), deliver(second), completed());
+        .holding("again", Parts.comparison("valor", "6000"));
+    model.then(deliver("good"), deliver("again"), completed());
 
     SuggestionReport report = bench.answer(pending.id());
 
-    assertEquals(outcome, report.outcome());
+    assertEquals("answer_too_long", report.outcome());
     assertEquals(1, model.requests().size());
+    assertNull(bench.stored(pending).proposal());
+  }
+
+  @Test
+  void failsOutOfContractWhenTheRefusedTurnsRunOut() {
+    bench.limitedTo(AnswerFixtures.limits(
+        new LoopLimits(70, 8, 60, 2, Duration.ofSeconds(2)),
+        8_000, 60_000));
+    Suggestion pending = scenario.pending();
+    bench.tools.holding("bad", Parts.comparison("total", "5000"));
+    model.then(deliver("bad"), completed()).then(deliver("bad"), completed());
+
+    SuggestionReport report = bench.answer(pending.id());
+
+    assertEquals("out_of_contract", report.outcome());
+    assertEquals(2, model.requests().size());
     assertNull(bench.stored(pending).proposal());
   }
 

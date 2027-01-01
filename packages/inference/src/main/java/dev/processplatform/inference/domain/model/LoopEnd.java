@@ -10,5 +10,6 @@ public enum LoopEnd {
   GATE,
   TURN_LIMIT,
   PART_LIMIT,
+  /** Voltas seguidas em que toda chamada foi recusada. */
   REPEATED_REFUSALS
 }

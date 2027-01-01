@@ -86,16 +86,7 @@ final class LoopRun {
         .of(List.of(interruption(open), answerUnlessInterrupted(request, open)))
         .flatMap(stop -> stop == null
             ? close(number, open)
-            : interrupted(stop, open));
-  }
-
-  // WHY: as recusas que encerram o laço dizem o motivo dele a quem o chamou; a
-  // volta interrompida por parada continua fora das trocas.
-  private Uni<LoopOutcome> interrupted(Stop stop, OpenTurn open) {
-    if (stop.end() == LoopEnd.REPEATED_REFUSALS) {
-      history.add(new PastTurn(open.exchanges));
-    }
-    return report(stop);
+            : report(stop));
   }
 
   private Uni<Stop> interruption(OpenTurn open) {
@@ -156,6 +147,9 @@ final class LoopRun {
       return report(new Stop(LoopEnd.FINISHED, NO_REASON));
     }
     history.add(new PastTurn(open.exchanges, ended.continuation()));
+    if (answering.endsOnRefusalsAfterTurn()) {
+      return report(new Stop(LoopEnd.REPEATED_REFUSALS, NO_REASON));
+    }
     return nextTurn();
   }
 
