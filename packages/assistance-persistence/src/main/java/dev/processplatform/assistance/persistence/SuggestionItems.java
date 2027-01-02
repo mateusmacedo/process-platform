@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import dev.processplatform.assistance.core.domain.model.CatalogActivity;
 import dev.processplatform.assistance.core.domain.model.FillSource;
 import dev.processplatform.assistance.core.domain.model.FillTarget;
 import dev.processplatform.assistance.core.domain.model.GivenAnswer;
@@ -58,9 +59,10 @@ final class SuggestionItems {
   private static final String TARGET_TASK_ID = "targetTaskId";
   private static final String TARGET_FIELD_ID = "targetFieldId";
   private static final String OMITTED = "omitted";
+  private static final String ACTIVITIES = "activities";
   /** O que sai do item no desfecho. */
   static final List<String> MATERIAL = List.of(TEXT, ANSWERS, DESIGN,
-      SOURCES, TARGET_TASK_ID, TARGET_FIELD_ID, OMITTED);
+      SOURCES, TARGET_TASK_ID, TARGET_FIELD_ID, OMITTED, ACTIVITIES);
 
   private static final String FAILURE = "failure";
   private static final String UNKNOWN_DATA = "unknownData";
@@ -87,6 +89,8 @@ final class SuggestionItems {
   private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() {
   };
   private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {
+  };
+  private static final TypeReference<List<Map<String, Object>>> ACTIVITY_VALUES = new TypeReference<>() {
   };
   private static final TypeReference<List<Map<String, String>>> PAIRS = new TypeReference<>() {
   };
@@ -130,6 +134,10 @@ final class SuggestionItems {
     item.put(DESIGN,
         text(GraphDocument.newDocument(material.design()).toString()));
     putFill(item, material);
+    if (!material.activities().isEmpty()) {
+      item.put(ACTIVITIES, text(JsonText.write(material.activities().stream()
+          .map(CatalogActivity::toValues).toList())));
+    }
     item.put(STATUS, text(suggestion.status().value()));
     item.put(ATTEMPTS, number(suggestion.attempts()));
     item.put(REQUESTED_AT, instant(suggestion.requestedAt()));
@@ -222,7 +230,15 @@ final class SuggestionItems {
     }
     return new SuggestionMaterial(item.get(TEXT).s(), answers,
         GraphDocument.read(JsonText.tree(item.get(DESIGN).s())).graph(),
-        sources(item), target(item), omitted(item));
+        sources(item), target(item), omitted(item), activities(item));
+  }
+
+  private static List<CatalogActivity> activities(
+      Map<String, AttributeValue> item) {
+    return item.containsKey(ACTIVITIES)
+        ? JsonText.read(item.get(ACTIVITIES).s(), ACTIVITY_VALUES).stream()
+            .map(CatalogActivity::ofValues).toList()
+        : List.of();
   }
 
   private static void putFill(Map<String, AttributeValue> item,

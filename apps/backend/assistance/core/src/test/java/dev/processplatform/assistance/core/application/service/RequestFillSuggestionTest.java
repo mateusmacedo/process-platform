@@ -170,7 +170,8 @@ class RequestFillSuggestionTest {
 
   private RequestSuggestion.Ports ports() {
     return new RequestSuggestion.Ports(scenario.store,
-        new RequestSuggestion.Materials(scenario.drafts, tasks, cards),
+        new RequestSuggestion.Materials(scenario.drafts, tasks, cards,
+            workspace -> Uni.createFrom().item(List.of())),
         scenario.store, scenario.store, scenario.store, scenario.openRequests);
   }
 

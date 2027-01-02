@@ -13,8 +13,8 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 final class StepBlocks {
 
   private static final Set<NodeKind> KINDS = EnumSet.of(NodeKind.START,
-      NodeKind.HUMAN_TASK, NodeKind.DECISION, NodeKind.APPROVAL,
-      NodeKind.MERGE, NodeKind.END);
+      NodeKind.HUMAN_TASK, NodeKind.AUTOMATED_TASK, NodeKind.DECISION,
+      NodeKind.APPROVAL, NodeKind.MERGE, NodeKind.END);
 
   static final String TEXT = "text";
   static final String LONG_TEXT = "long-text";
@@ -25,6 +25,8 @@ final class StepBlocks {
   /** O dado que uma expressão calcula, sem tipo declarado no desenho. */
   static final String COMPUTED = "computed";
   static final String GROUP = "group";
+  /** O desfecho que não está na lista e por isso leva nome. */
+  static final String OTHER_OUTCOME = "other";
 
   static final List<String> FIELD_TYPES = List.of(TEXT, LONG_TEXT, NUMBER,
       DATE, CHOICE, CHECKBOX);

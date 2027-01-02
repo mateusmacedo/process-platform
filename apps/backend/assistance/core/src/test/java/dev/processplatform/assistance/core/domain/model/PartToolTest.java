@@ -29,9 +29,17 @@ class PartToolTest {
   }
 
   @Test
-  void offersEveryOperationToWhoeverDescribesAProcess() {
-    assertEquals(OperationType.values().length + 7,
+  void offersToWhoeverDescribesAProcessWhatDoesNotReplaceTheDesign() {
+    assertEquals(
+        OperationType.values().length
+            - OperationType.replacingWhatExists().size() + 7,
         namesOf(SuggestionIntent.DESCRIBE_PROCESS).size());
+  }
+
+  @Test
+  void offersEveryOperationToWhoeverChangesAProcess() {
+    assertEquals(OperationType.values().length + 7,
+        namesOf(SuggestionIntent.CHANGE_PROCESS).size());
   }
 
   @Test

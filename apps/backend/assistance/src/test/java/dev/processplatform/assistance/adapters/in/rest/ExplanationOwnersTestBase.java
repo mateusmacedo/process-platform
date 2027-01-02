@@ -167,7 +167,8 @@ abstract class ExplanationOwnersTestBase extends ApiTestBase {
           String.join(",", StubExplainedCards.class.getName(),
               StubExplainedRuns.class.getName(),
               StubExplainedTasks.class.getName(),
-              StubExplainedVersions.class.getName()));
+              StubExplainedVersions.class.getName(),
+              StubCatalog.class.getName()));
       return config;
     }
   }

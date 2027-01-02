@@ -2,12 +2,14 @@ package dev.processplatform.assistance.core.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.domain.model.AssistancePermission;
 import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.CatalogActivity;
 import dev.processplatform.assistance.core.domain.model.FillCard;
 import dev.processplatform.assistance.core.domain.model.FillSources;
 import dev.processplatform.assistance.core.domain.model.FillTarget;
@@ -22,6 +24,7 @@ import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
 import dev.processplatform.assistance.core.domain.model.WorkspaceGrants;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
+import dev.processplatform.assistance.core.domain.port.out.ActivityCatalog;
 import dev.processplatform.assistance.core.domain.port.out.FillCards;
 import dev.processplatform.assistance.core.domain.port.out.FillTasks;
 import dev.processplatform.assistance.core.domain.port.out.Grants;
@@ -64,14 +67,18 @@ public final class RequestSuggestion {
     }
   }
 
-  /** De onde vem o que o modelo lê: o desenho, a tarefa e o cartão. */
+  /**
+   * De onde vem o que o modelo lê: o desenho, a tarefa, o cartão e as
+   * atividades automáticas.
+   */
   public record Materials(ProcessDrafts drafts, FillTasks tasks,
-      FillCards cards) {
+      FillCards cards, ActivityCatalog activities) {
 
     public Materials {
       Objects.requireNonNull(drafts, "drafts");
       Objects.requireNonNull(tasks, "tasks");
       Objects.requireNonNull(cards, "cards");
+      Objects.requireNonNull(activities, "activities");
     }
   }
 
@@ -97,7 +104,8 @@ public final class RequestSuggestion {
           (workspace, taskId) -> Uni.createFrom()
               .failure(new UnsupportedOperationException("tasks")),
           (workspace, cardId) -> Uni.createFrom()
-              .failure(new UnsupportedOperationException("cards"))),
+              .failure(new UnsupportedOperationException("cards")),
+          workspace -> Uni.createFrom().item(List.of())),
           suggestions, spending, queue, openRequests);
     }
   }
@@ -161,8 +169,15 @@ public final class RequestSuggestion {
     if (command.request().intent() == SuggestionIntent.FILL_FIELD) {
       return requestedFill(command, origin, granted, now);
     }
-    return designOf(command).map(design -> Suggestion.requested(origin,
-        command.request(), design, limits, now));
+    return designOf(command).flatMap(design -> activitiesFor(command)
+        .map(activities -> Suggestion.requested(origin, command.request(),
+            design, activities, limits, now)));
+  }
+
+  private Uni<List<CatalogActivity>> activitiesFor(Command command) {
+    return command.request().intent().drawsTheLevel()
+        ? answered(ports.materials().activities().in(command.workspace()))
+        : Uni.createFrom().item(List.of());
   }
 
   /**

@@ -2,14 +2,17 @@ package dev.processplatform.assistance.core.domain.model;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.DataKeys;
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.InputLimit;
@@ -20,9 +23,9 @@ import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 /**
- * O desenho como ficaria com a proposta: recebe as operações que criam e
- * ligam, e recusa a que cita o que não existe, usa uma saída ocupada ou muda
- * algo fora da seleção.
+ * O desenho como ficaria com a proposta: recebe as operações que criam, ligam,
+ * mudam e removem, e recusa a que cita o que não existe, usa uma saída ocupada
+ * ou muda algo fora da seleção.
  */
 final class ProposedDesign {
 
@@ -31,6 +34,8 @@ final class ProposedDesign {
   private final Map<String, Node> nodes = new LinkedHashMap<>();
   private final List<Edge> links;
   private final Set<String> defaulted = new LinkedHashSet<>();
+  private final Set<String> changed = new HashSet<>();
+  private final Set<String> reconnected = new HashSet<>();
   private boolean awaitsBranches;
 
   ProposedDesign(Graph design, SuggestionSelection selection) {
@@ -69,14 +74,26 @@ final class ProposedDesign {
     }
   }
 
-  /** Liga os blocos e marca os ramos padrão, depois que todos existem. */
+  /**
+   * Liga, religa, remove e preenche, na ordem da proposta, depois que todos os
+   * blocos novos existem.
+   */
   void link(ProposedOperation operation) {
-    if (operation.type() == OperationType.INSERT_STEP) {
-      insertStep(operation);
-    } else if (operation.type() == OperationType.CONNECT) {
-      connect(operation);
-    } else if (operation.type() == OperationType.SET_DEFAULT_BRANCH) {
-      markDefault(operation);
+    switch (operation.type()) {
+      case INSERT_STEP -> insertStep(operation);
+      case CONNECT -> connect(operation);
+      case SET_DEFAULT_BRANCH -> markDefault(operation);
+      case SET_OUTCOME -> finishWith(operation);
+      case SET_ACTIVITY -> run(operation);
+      case SET_ACTIVITY_INPUT -> feed(operation);
+      case RENAME_STEP -> rename(operation);
+      case RECONNECT -> reconnect(operation);
+      case DISCONNECT -> disconnect(operation);
+      case REMOVE_STEP -> remove(operation);
+      case ADD_STEP, ADD_BRANCH, ADD_FIELD, SET_BRANCH_COMPARISON,
+          SET_FIELD_RULE, SET_ASSIGNEE, SET_DEADLINE ->
+        {
+        }
     }
   }
 
@@ -118,13 +135,13 @@ final class ProposedDesign {
     requireNew(operation.id(), branches.stream().map(Branch::id).toList());
     requireText(operation.label());
     branches.add(Branch.named(operation.id(), operation.label()));
-    nodes.put(node.id(), node.with(NodeField.BRANCHES, branches));
+    replace(node.with(NodeField.BRANCHES, branches));
   }
 
   private void addField(ProposedOperation operation) {
     Node node = changeableNode(operation.nodeId());
     boolean choice = StepBlocks.CHOICE.equals(operation.fieldType());
-    if (!node.type().hasStepFields()
+    if (!node.type().hasStepFields() || ActivityBlocks.isActivityBlock(node)
         || !StepBlocks.FIELD_TYPES.contains(operation.fieldType())
         || choice == operation.options().isEmpty()) {
       throw outOfContract();
@@ -137,7 +154,7 @@ final class ProposedDesign {
         operation.fieldType(), operation.required(), operation.options(),
         operation.key(), null, null, null, null, null);
     fields.add(field);
-    nodes.put(node.id(), node.with(NodeField.FIELDS, fields));
+    replace(node.with(NodeField.FIELDS, fields));
   }
 
   /** WHY: dois padrões para a mesma decisão não dizem qual vale. */
@@ -149,8 +166,122 @@ final class ProposedDesign {
     if (!defaulted.add(node.id())) {
       throw outOfContract();
     }
-    nodes.put(node.id(),
-        node.with(NodeField.DEFAULT_BRANCH_ID, operation.branchId()));
+    replace(node.with(NodeField.DEFAULT_BRANCH_ID, operation.branchId()));
+  }
+
+  private void replace(Node node) {
+    nodes.put(node.id(), node);
+    changed.add(node.id());
+  }
+
+  /** O nome do desfecho só existe no que não está na lista. */
+  private void finishWith(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    boolean named = StepBlocks.OTHER_OUTCOME.equals(operation.value());
+    if (!node.type().uses(NodeField.OUTCOME)
+        || !NodeField.OUTCOME.options().contains(operation.value())
+        || named == operation.label().isBlank()) {
+      throw outOfContract();
+    }
+    replace(node.with(NodeField.OUTCOME, operation.value())
+        .with(NodeField.OUTCOME_LABEL, named ? operation.label() : ""));
+  }
+
+  /** WHY: a entrada de outra atividade não serve à nova. */
+  private void run(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    if (!operation.value()
+        .equals(node.data().text(NodeField.ACTIVITY_TYPE))) {
+      node = node.with(NodeField.INPUT_MAPPINGS, List.of());
+    }
+    replace(node.with(NodeField.ACTIVITY_TYPE, operation.value()));
+  }
+
+  /** Marca a entrada como preenchida; o valor fica na operação. */
+  private void feed(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    requireText(operation.key());
+    List<DataMapping> inputs = new ArrayList<>(node.data().inputMappings());
+    inputs.removeIf(input -> input.key().equals(operation.key()));
+    inputs.add(new DataMapping(operation.key(), operation.key(), ""));
+    replace(node.with(NodeField.INPUT_MAPPINGS, inputs));
+  }
+
+  private void rename(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    requireText(operation.label());
+    replace(new Node(node.id(), node.kind(), operation.label(), node.laneId(),
+        node.parentId(), node.data()));
+  }
+
+  /**
+   * A mesma ligação, com a saída de sempre e outro destino.
+   *
+   * <p>
+   * NOTE: a entrada que ainda está ocupada pode ser a do bloco que a proposta
+   * remove em seguida; quem confere é {@link #requireInputsWithinLimit()}.
+   */
+  private void reconnect(ProposedOperation operation) {
+    Edge link = existingLink(operation.edgeId());
+    Node target = existingNode(operation.targetId());
+    requireWithinSelection(link.source(), target.id());
+    links.remove(link);
+    if (link.target().equals(target.id())
+        || target.type().input() == InputLimit.NONE) {
+      throw outOfContract();
+    }
+    links.add(Edge.of(link.id(), link.source(), link.outputPort(),
+        target.id()));
+    reconnected.add(target.id());
+  }
+
+  /** Recusa o desenho pronto em que um bloco religado passa do limite. */
+  void requireInputsWithinLimit() {
+    for (String nodeId : reconnected) {
+      Node target = existingNode(nodeId);
+      if (target.type().input() == InputLimit.ONE && inputsOf(nodeId) > 1) {
+        throw outOfContract();
+      }
+    }
+  }
+
+  private long inputsOf(String nodeId) {
+    return links.stream().filter(link -> link.target().equals(nodeId))
+        .count();
+  }
+
+  private void disconnect(ProposedOperation operation) {
+    Edge link = existingLink(operation.edgeId());
+    requireWithinSelection(link.source(), link.target());
+    links.remove(link);
+  }
+
+  /**
+   * Remove o bloco que já existia, com as ligações dele e os eventos presos a
+   * ele.
+   *
+   * <p>
+   * WHY: criar ou mudar um bloco e removê-lo na mesma proposta não diz qual
+   * das duas coisas a pessoa pediu.
+   */
+  private void remove(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    Set<String> leaving = new HashSet<>();
+    leaving.add(node.id());
+    for (Node attached : nodes.values()) {
+      if (node.id().equals(attached.parentId())) {
+        leaving.add(attached.id());
+      }
+    }
+    for (String nodeId : leaving) {
+      if (!existing.contains(nodeId) || changed.contains(nodeId)) {
+        throw outOfContract();
+      }
+    }
+    nodes.keySet().removeAll(leaving);
+    reconnected.removeAll(leaving);
+    links.removeIf(link -> leaving.contains(link.source())
+        || leaving.contains(link.target()));
   }
 
   private void insertStep(ProposedOperation operation) {
@@ -181,7 +312,7 @@ final class ProposedDesign {
     connect(operation.nodeId(), operation.port(), operation.targetId());
   }
 
-  /** WHY: não há operação de religar, então a saída tem de estar livre. */
+  /** WHY: a saída leva a um lugar só, e trocar o destino é do reconnect. */
   private void connect(String sourceId, String port, String targetId) {
     Node source = existingNode(sourceId);
     Node target = existingNode(targetId);

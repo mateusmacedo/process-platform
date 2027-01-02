@@ -37,7 +37,9 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * deixa por conta do nome, porque a condição atual os cita por ela. A etapa
  * que se repete sai com essa marca, sem a expressão que a repete, porque a
  * marca muda as saídas dela e o que se pode ler. O subprocesso sai com as
- * chaves dos dados que devolve, sem a expressão que calcula cada um.
+ * chaves dos dados que devolve, sem a expressão que calcula cada um. A tarefa
+ * automatizada sai com a atividade e as chaves das entradas preenchidas, sem a
+ * conexão nem o valor delas.
  *
  * <p>
  * INVARIANT: no pedido sem seleção, o recorte guarda também o responsável, os
@@ -55,7 +57,9 @@ final class SharedDesign {
   private static final Set<NodeField> WHAT_CAN_CHANGE = EnumSet.of(
       NodeField.FIELDS, NodeField.INSTRUCTIONS, NodeField.BRANCHES,
       NodeField.DEFAULT_BRANCH_ID, NodeField.ASSIGNEE, NodeField.CANDIDATES,
-      NodeField.DUE_IN, NodeField.DEADLINE);
+      NodeField.DUE_IN, NodeField.DEADLINE, NodeField.OUTCOME,
+      NodeField.OUTCOME_LABEL, NodeField.ACTIVITY_TYPE,
+      NodeField.INPUT_MAPPINGS);
 
   // WHY: a conferência precisa saber que a espera tem relógio, e não qual.
   private static final List<EventDefinition> TIMED = List
@@ -78,7 +82,8 @@ final class SharedDesign {
       Graph level) {
     SharedDesign shared = new SharedDesign(level);
     return switch (intent) {
-      case DESCRIBE_PROCESS -> shared.wholeLevel(!selection.hasNode());
+      case DESCRIBE_PROCESS, CHANGE_PROCESS ->
+        shared.wholeLevel(!selection.hasNode());
       case EDIT_BRANCH -> shared.upTo(selection.nodeId());
       case EDIT_FIELD -> shared.formOf(selection);
       case EDIT_DEADLINE -> shared.blockOf(selection.nodeId());
@@ -152,8 +157,12 @@ final class SharedDesign {
   }
 
   private static List<DataMapping> outputKeysOf(Node node) {
-    return node.data().dataOutputs().stream()
-        .map(output -> new DataMapping(output.id(), output.key(), ""))
+    return keysOf(node.data().dataOutputs());
+  }
+
+  private static List<DataMapping> keysOf(List<DataMapping> mappings) {
+    return mappings.stream()
+        .map(mapping -> new DataMapping(mapping.id(), mapping.key(), ""))
         .toList();
   }
 
@@ -171,6 +180,7 @@ final class SharedDesign {
     return switch (field) {
       case FIELDS -> fieldsOf(node, keepsRuleOf);
       case BRANCHES -> branchesOf(node);
+      case INPUT_MAPPINGS -> keysOf(node.data().inputMappings());
       default -> node.data().get(field);
     };
   }

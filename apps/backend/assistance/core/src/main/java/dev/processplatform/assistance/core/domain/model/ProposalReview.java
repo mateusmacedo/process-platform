@@ -15,6 +15,7 @@ import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.OfferedStep;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
@@ -31,6 +32,8 @@ final class ProposalReview {
   private final SuggestionSelection selection;
   private final Graph design;
   private final ExpressionEngine dialect;
+  private final List<CatalogActivity> catalog;
+  private final ActivityReview activities;
   private final Predicate<Object> justWritten;
 
   ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
@@ -44,15 +47,24 @@ final class ProposalReview {
    */
   ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
       Graph design, ExpressionEngine dialect) {
-    this(intent, selection, design, dialect, content -> true);
+    this(intent, selection, design, dialect, List.of());
+  }
+
+  /** A conferência que também conhece as atividades do catálogo. */
+  ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
+      Graph design, ExpressionEngine dialect, List<CatalogActivity> catalog) {
+    this(intent, selection, design, dialect, catalog, content -> true);
   }
 
   private ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
-      Graph design, ExpressionEngine dialect, Predicate<Object> justWritten) {
+      Graph design, ExpressionEngine dialect, List<CatalogActivity> catalog,
+      Predicate<Object> justWritten) {
     this.intent = intent;
     this.selection = selection;
     this.design = design;
     this.dialect = dialect;
+    this.catalog = catalog;
+    this.activities = new ActivityReview(catalog, dialect);
     this.justWritten = justWritten;
   }
 
@@ -65,14 +77,14 @@ final class ProposalReview {
    * novo seria mil duzentos e trinta e quatro.
    */
   ProposalReview reading(SuggestionPart candidate) {
-    return new ProposalReview(intent, selection, design, dialect,
+    return new ProposalReview(intent, selection, design, dialect, catalog,
         content -> content == candidate.operation()
             || content == candidate.example());
   }
 
   /** A mesma conferência, sem ler de novo os valores já canônicos. */
   ProposalReview ofAcceptedParts() {
-    return new ProposalReview(intent, selection, design, dialect,
+    return new ProposalReview(intent, selection, design, dialect, catalog,
         content -> false);
   }
 
@@ -116,12 +128,15 @@ final class ProposalReview {
     if (proposal.saysNothing()) {
       throw outOfContract();
     }
-    CheckedContents checked = requireContents(proposal,
-        new ProposedDesign(design, selection));
+    ProposedDesign proposed = new ProposedDesign(design, selection);
+    CheckedContents checked = requireContents(proposal, proposed);
     Proposal canonical = checked.proposal();
     Graph after = checked.after();
-    if (intent == SuggestionIntent.DESCRIBE_PROCESS) {
+    if (intent.drawsTheLevel()) {
+      proposed.requireInputsWithinLimit();
       requireRoutedDecisions(canonical, after);
+      activities.requireComplete(canonical, design, after);
+      requireNoLostData(canonical, after);
     }
     List<String> bypassed = GuardedApprovals.bypassed(design, after);
     List<StepChange> changes = selection.hasNode()
@@ -161,19 +176,27 @@ final class ProposalReview {
         proposal.withContents(operations, examples));
   }
 
-  /** Num ajuste, duas regras para o mesmo alvo não dizem qual vale. */
+  /**
+   * Num ajuste, duas regras para o mesmo alvo não dizem qual vale; o desfecho,
+   * a atividade e a entrada dela são um só em qualquer pedido.
+   */
   private void requireOneRulePerTarget(Proposal proposal) {
-    if (intent == SuggestionIntent.DESCRIBE_PROCESS) {
-      return;
-    }
     Set<List<String>> targets = new HashSet<>();
     for (ProposedOperation operation : proposal.operations()) {
       List<String> target = List.of(operation.type().value(),
-          operation.nodeId(), operation.branchId(), operation.fieldId());
-      if (isRule(operation.type()) && !targets.add(target)) {
+          operation.nodeId(), operation.branchId(), operation.fieldId(),
+          operation.key());
+      if (hasOneValue(operation.type()) && !targets.add(target)) {
         throw outOfContract();
       }
     }
+  }
+
+  private boolean hasOneValue(OperationType type) {
+    return type == OperationType.SET_OUTCOME
+        || type == OperationType.SET_ACTIVITY
+        || type == OperationType.SET_ACTIVITY_INPUT
+        || intent != SuggestionIntent.DESCRIBE_PROCESS && isRule(type);
   }
 
   private static boolean isRule(OperationType type) {
@@ -223,6 +246,13 @@ final class ProposalReview {
     } else if (type == OperationType.SET_DEADLINE) {
       requireDeadline(operation,
           proposed.changeableNode(operation.nodeId()));
+    } else if (type == OperationType.SET_ACTIVITY) {
+      activities.requireActivity(operation,
+          proposed.changeableNode(operation.nodeId()));
+    } else if (type == OperationType.SET_ACTIVITY_INPUT) {
+      return activities.requireInput(operation,
+          proposed.changeableNode(operation.nodeId()), after,
+          justWritten.test(operation));
     }
     return operation;
   }
@@ -244,6 +274,32 @@ final class ProposalReview {
     if (isCompared(proposal, operation.nodeId(), operation.branchId())) {
       throw outOfContract();
     }
+  }
+
+  /**
+   * Recusa a proposta que tira um bloco e deixa uma condição lendo o dado dele.
+   */
+  private void requireNoLostData(Proposal proposal, Graph after) {
+    for (String lost : keysOnlyIn(design, after)) {
+      Pattern reading = Pattern.compile(
+          "\\b" + ExpressionEngine.STEPS_ROOT + "\\." + lost + "\\b");
+      for (Node node : after.nodes()) {
+        for (Branch branch : node.data().branches()) {
+          if (branch.condition() != null
+              && reading.matcher(branch.condition()).find()
+              && !isCompared(proposal, node.id(), branch.id())) {
+            throw unknownReference();
+          }
+        }
+      }
+    }
+  }
+
+  private static Set<String> keysOnlyIn(Graph before, Graph after) {
+    Set<String> keys = new HashSet<>();
+    OfferedStep.of(before).forEach(step -> keys.add(step.key()));
+    OfferedStep.of(after).forEach(step -> keys.remove(step.key()));
+    return keys;
   }
 
   /**
@@ -403,8 +459,7 @@ final class ProposalReview {
   }
 
   private ProposedExample requireExample(ProposedExample example, Graph after) {
-    if (intent == SuggestionIntent.DESCRIBE_PROCESS
-        || intent == SuggestionIntent.FILL_FIELD
+    if (intent.drawsTheLevel() || intent == SuggestionIntent.FILL_FIELD
         || example.values().isEmpty()) {
       throw outOfContract();
     }

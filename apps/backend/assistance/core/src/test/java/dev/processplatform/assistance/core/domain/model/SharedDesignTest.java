@@ -128,8 +128,8 @@ class SharedDesignTest {
   @EnumSource(SuggestionIntent.class)
   void neverSharesWhatIsOutsideTheList(SuggestionIntent intent) {
     SuggestionSelection selection = switch (intent) {
-      case DESCRIBE_PROCESS -> new SuggestionSelection(Purchase.REQUEST, "",
-          "");
+      case DESCRIBE_PROCESS, CHANGE_PROCESS -> new SuggestionSelection(
+          Purchase.REQUEST, "", "");
       case EDIT_BRANCH -> HIGH_BRANCH;
       case EDIT_FIELD -> REASON_FIELD;
       case EDIT_DEADLINE, FILL_FIELD -> new SuggestionSelection(

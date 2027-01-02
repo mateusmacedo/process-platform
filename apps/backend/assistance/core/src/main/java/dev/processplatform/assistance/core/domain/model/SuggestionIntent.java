@@ -12,6 +12,10 @@ import java.util.Set;
 public enum SuggestionIntent {
   /** Descreveu um procedimento e quer o desenho dele. */
   DESCRIBE_PROCESS("describeProcess", AssistancePermission.CREATE_PROCESSES,
+      EnumSet.complementOf(
+          EnumSet.copyOf(OperationType.replacingWhatExists()))),
+  /** Pediu uma mudança qualquer no processo salvo que está aberto. */
+  CHANGE_PROCESS("changeProcess", AssistancePermission.UPDATE_PROCESSES,
       EnumSet.allOf(OperationType.class)),
   /** Descreveu a condição do ramo selecionado. */
   EDIT_BRANCH("editBranch", AssistancePermission.UPDATE_PROCESSES,
@@ -69,6 +73,11 @@ public enum SuggestionIntent {
    */
   boolean isReadableByAuthorOnly() {
     return this == FILL_FIELD;
+  }
+
+  /** Se a resposta desenha o nível inteiro, e não ajusta um item dele. */
+  public boolean drawsTheLevel() {
+    return this == DESCRIBE_PROCESS || this == CHANGE_PROCESS;
   }
 
   boolean allows(OperationType operation) {

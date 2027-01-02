@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.assistance.core.application.service.FakeGrants;
 import dev.processplatform.assistance.core.application.service.Scenario;
+import dev.processplatform.assistance.core.domain.model.CatalogActivity;
 import dev.processplatform.assistance.core.domain.model.GivenAnswer;
 import dev.processplatform.assistance.core.domain.model.Proposal;
 import dev.processplatform.assistance.core.domain.model.ProposalJson;
@@ -79,6 +80,29 @@ class DynamoSuggestionsTest {
     dynamo.item(dynamo.written().item());
 
     assertEquals(described,
+        awaitResult(suggestions.find(Scenario.WORKSPACE, pending.id())));
+  }
+
+  @Test
+  void readsBackTheActivitiesOfAChangeOfTheProcess() {
+    SuggestionRequest request = new SuggestionRequest(
+        SuggestionIntent.CHANGE_PROCESS, "Avise quem pediu", List.of(),
+        new SuggestionBase("p-1", 7, 2, List.of()),
+        SuggestionSelection.nothing());
+    CatalogActivity activity = new CatalogActivity("sala.reservar.v2",
+        "Reservar sala", "Reserva uma sala", false,
+        List.of(new CatalogActivity.Input("andar", "Andar", "", "choice",
+            true, List.of("1", "2"))));
+    Suggestion changing = Suggestion.requested(
+        new Suggestion.Origin(pending.id(), Scenario.WORKSPACE,
+            FakeGrants.ANA, "hash-3"),
+        request, Graph.empty(), List.of(activity), Scenario.LIMITS,
+        Scenario.NOW);
+    dynamo.writes();
+    awaitResult(suggestions.create(changing));
+    dynamo.item(dynamo.written().item());
+
+    assertEquals(changing,
         awaitResult(suggestions.find(Scenario.WORKSPACE, pending.id())));
   }
 

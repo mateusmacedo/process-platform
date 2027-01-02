@@ -150,7 +150,7 @@ public final class ConditionWriting {
   }
 
   /** O texto entre aspas com os escapes do JSON, como o painel o escreve. */
-  private static String quoted(String value) {
+  static String quoted(String value) {
     StringBuilder written = new StringBuilder("\"");
     for (char symbol : value.toCharArray()) {
       switch (symbol) {

@@ -62,13 +62,24 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
    */
   public static Suggestion requested(Origin origin, SuggestionRequest request,
       Graph process, RequestLimits limits, Instant now) {
+    return requested(origin, request, process, List.of(), limits, now);
+  }
+
+  /**
+   * A sugestão nova, também com as atividades que uma tarefa automatizada pode
+   * executar.
+   */
+  public static Suggestion requested(Origin origin, SuggestionRequest request,
+      Graph process, List<CatalogActivity> activities, RequestLimits limits,
+      Instant now) {
     Graph level = OpenLevel.of(process, request.base().levelPath());
     OpenLevel.requireSelected(level, request.selection());
     OpenLevel.requireReadableRule(level, request.intent(),
         request.selection());
     SuggestionMaterial material = new SuggestionMaterial(request.text(),
         request.answers(),
-        SharedDesign.of(request.intent(), request.selection(), level));
+        SharedDesign.of(request.intent(), request.selection(), level),
+        activities);
     Map<String, Object> input = ModelInput.of(request.intent(),
         request.selection(), material);
     if (ModelInput.lengthOf(input) > limits.contextLength()) {
@@ -264,8 +275,12 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
 
   /** Confere a resposta do modelo contra o pedido e o desenho. */
   public ProposalVerdict review(Map<String, Object> output) {
-    return completed(new ProposalReview(intent, selection, material.design())
-        .of(output), false);
+    return completed(conferring(null).of(output), false);
+  }
+
+  private ProposalReview conferring(ExpressionEngine dialect) {
+    return new ProposalReview(intent, selection, material.design(), dialect,
+        material.activities());
   }
 
   /** Confere o conjunto das partes como uma resposta inteira. */
@@ -277,8 +292,7 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   public ProposalVerdict reviewParts(List<SuggestionPart> parts,
       ExpressionEngine dialect) {
     SuggestedParts suggested = new SuggestedParts(parts);
-    ProposalVerdict verdict = new ProposalReview(intent, selection,
-        material.design(), dialect).ofAcceptedParts()
+    ProposalVerdict verdict = conferring(dialect).ofAcceptedParts()
         .of(suggested.assembled());
     return completed(verdict, suggested.quotesSomething());
   }
@@ -320,8 +334,7 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
       return PartVerdict.refused(malformed.get());
     }
     SuggestedParts parts = before.with(candidate);
-    ProposalVerdict verdict = new ProposalReview(intent, selection,
-        material.design(), dialect).reading(candidate)
+    ProposalVerdict verdict = conferring(dialect).reading(candidate)
         .ofUnfinished(parts.assembled());
     if (!verdict.isAccepted()) {
       return PartVerdict.refused(verdict.refusal());

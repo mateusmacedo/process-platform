@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,6 +100,8 @@ class SuggestionsFunctionTest {
     return Stream.of(
         Arguments.of(SuggestionIntent.DESCRIBE_PROCESS,
             SuggestionSelection.nothing()),
+        Arguments.of(SuggestionIntent.CHANGE_PROCESS,
+            SuggestionSelection.nothing()),
         Arguments.of(SuggestionIntent.EDIT_BRANCH,
             new SuggestionSelection(Purchase.DECISION, Purchase.HIGH, "")),
         Arguments.of(SuggestionIntent.EDIT_FIELD,
@@ -116,8 +119,12 @@ class SuggestionsFunctionTest {
     deliver();
 
     Map<String, Object> input = inference.requests().get(0).input();
-    assertEquals(Set.of("intent", "text", "answers", "selection", "design"),
-        input.keySet());
+    Set<String> sentFields = new HashSet<>(
+        Set.of("intent", "text", "answers", "selection", "design"));
+    if (intent.drawsTheLevel()) {
+      sentFields.add("activities");
+    }
+    assertEquals(sentFields, input.keySet());
     String sent = input.toString();
     for (String kept : List.of("p-ana", "w-1", "p-1", "etapas.pedido.valor",
         pending.id().value())) {

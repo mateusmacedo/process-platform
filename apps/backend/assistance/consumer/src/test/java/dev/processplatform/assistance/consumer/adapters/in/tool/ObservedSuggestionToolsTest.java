@@ -93,6 +93,21 @@ class ObservedSuggestionToolsTest {
   }
 
   @Test
+  void countsEachToolByWhetherItsPartWasAccepted() {
+    declare("");
+    declare("um trecho que ninguém escreveu");
+
+    List<String> counted = measuresOf("PartsByTool");
+    assertEquals(2, counted.size());
+    assertTrue(counted.get(0).contains("\"Result\":\"accepted\""));
+    assertTrue(counted.get(1).contains("\"Result\":\"refused\""));
+    for (String line : counted) {
+      assertTrue(line.contains("\"Tool\":\"declare_understanding\""));
+      assertFalse(line.contains("ninguém"));
+    }
+  }
+
+  @Test
   void countsARefusedPartWithItsReasonAndNotAsTheFirstOne() {
     ToolResult result = declare("um trecho que ninguém escreveu");
 
