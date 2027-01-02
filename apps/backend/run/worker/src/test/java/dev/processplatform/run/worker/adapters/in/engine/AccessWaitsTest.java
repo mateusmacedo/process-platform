@@ -111,7 +111,7 @@ class AccessWaitsTest {
     access.goDown();
     EngineActivities activities = new EngineActivities(null, null, null, null,
         null, null,
-        new CandidateLookups(new AccessApi(access, null), waits), null, null);
+        new CandidateLookups(new AccessApi(access, null), waits));
     for (int minute = 0; minute < minutes; minute++) {
       assertThrows(ApplicationFailure.class,
           () -> activities.resolveCandidates(lookup));

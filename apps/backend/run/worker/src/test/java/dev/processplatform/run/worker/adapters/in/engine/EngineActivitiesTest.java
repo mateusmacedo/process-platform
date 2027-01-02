@@ -125,15 +125,16 @@ class EngineActivitiesTest {
           new RejectAdHocActivity(runs, CLOCK)),
       new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK,
           new DeletedWorkspaces(closures, status)),
-      new RetainedDeliveries(
-          new DeliverRetainedMessages(retained,
+      new RunDeliveries(
+          new RetainedDeliveries(new DeliverRetainedMessages(retained,
               new InMemoryMessageDestinations(),
               (run, message) -> Uni.createFrom()
                   .item(new MessageVerdict.Accepted(List.of())),
               new CelExpressionEngine(), CLOCK)),
+          new ArchiveAppliedDeliveries(archive),
+          new FindAppliedDelivery(archive)),
       new CandidateLookups(new AccessApi(access, UNTRACED),
-          new AccessWaits(CLOCK)),
-      new ArchiveAppliedDeliveries(archive), new FindAppliedDelivery(archive));
+          new AccessWaits(CLOCK)));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,

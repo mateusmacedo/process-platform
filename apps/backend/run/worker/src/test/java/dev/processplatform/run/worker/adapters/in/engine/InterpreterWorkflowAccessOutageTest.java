@@ -93,8 +93,7 @@ class InterpreterWorkflowAccessOutageTest {
     };
     EngineActivities real = new EngineActivities(null, null, null, null, null,
         null, new CandidateLookups(new AccessApi(access, null),
-            new AccessWaits(workerClock)),
-        null, null);
+            new AccessWaits(workerClock)));
     rig.activities().directoryAnsweredBy(real::resolveCandidates);
   }
 
