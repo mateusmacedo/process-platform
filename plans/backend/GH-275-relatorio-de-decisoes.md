@@ -1638,3 +1638,11 @@ Os mesmos 52 casos e a mesma conferência (entrada 203). Cada caso conta uma vez
 - **Build nativo** do `assistance-consumer`: 9m18s na máquina local, pico de 4,08 GB, executável de 107,8 MB e `function.zip` de 37,3 MB. Gera sem erro com o LangChain4j 1.26.0. O executável não foi posto para rodar com um fornecedor: o stage `local` usa a JVM, e o nativo é dos stages da AWS, que ainda não existem.
 - **Saída da função no Floci**: a função alcança o fornecedor pela internet, como mostra a sugestão da entrada 207.
 - **Tempo real de geração**: desenhos com mediana de 20 a 34 s e até 54 s; regras e preenchimentos entre 6 e 9 s no `gpt-6.2-sol` (entradas 201 e 206). Pela tela, com a função fria, 50,7 s para uma regra, com a primeira parte em 14,8 s.
+
+### 209. Descrição recusada pelos campos no Início, #390 (02/01/2027, 00:30)
+
+- **Fato**: na conferência pela tela, a descrição do pedido de compra terminou `out_of_contract` (`loopEnd=REPEATED_REFUSALS`), em 72,2 s e US$ 0,100949. O modelo criou o Início "Solicitação do pedido" e tentou pôr nele os campos; as seis chamadas de `add_field` foram recusadas.
+- **Causa**: o Início não tem formulário, e nem a instrução nem o contrato dizem isso. O código da recusa é genérico e não aponta a correção. A avaliação não pegou: nos casos dela o modelo criou a tarefa do solicitante.
+- **Opções**: 1) dizer na instrução e no contrato onde o formulário fica, com a descrição que falhou como caso `D-15`; 2) devolver ao modelo o motivo detalhado de cada recusa; ganha: cobre outras causas; perde: muda o veredito em todas as camadas, às vésperas do piloto; 3) aceitar campos no Início; perde: o motor não tem esse formulário.
+- **Escolhida**: 1. A 2 fica como melhoria, se outra recusa genérica aparecer no piloto.
+- **Resultado**: o `D-15` passou no `claude-sonnet-5-6`, em 31,5 s e US$ 0,092990, com a tarefa "Registrar pedido", a justificativa obrigatória só quando urgente e nenhuma pergunta. Livro-caixa: US$ 5,201680. Falta a mesma descrição pela tela, depois da implantação.

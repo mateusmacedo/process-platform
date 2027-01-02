@@ -6012,6 +6012,34 @@
       "caseId": "B-09",
       "reservedMicros": 121663,
       "spentMicros": 677
+    },
+    {
+      "at": "2027-01-02T03:34:03.557504799Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-15",
+      "reservedMicros": 135840,
+      "spentMicros": 44108
+    },
+    {
+      "at": "2027-01-02T03:34:16.400976816Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-15",
+      "reservedMicros": 148003,
+      "spentMicros": 33235
+    },
+    {
+      "at": "2027-01-02T03:34:29.476005446Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-15",
+      "reservedMicros": 162218,
+      "spentMicros": 12423
+    },
+    {
+      "at": "2027-01-02T03:34:32.428109825Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-15",
+      "reservedMicros": 163668,
+      "spentMicros": 3224
     }
   ]
 }
