@@ -1473,3 +1473,63 @@ A sessão friday conferiu pela tela, em modo determinístico, o fluxo inteiro co
 - **Opções**: 1) parar as chamadas à OpenAI até o mantenedor pôr crédito ou decidir só com o Sonnet; 2) insistir; perde: cada tentativa prende uma reserva no livro-caixa.
 - **Escolhida**: 1.
 - **Achados, sem correção agora**: a falta de crédito aparece no log como `UNKNOWN` com `cause=RuntimeException`, e quem opera não vê o motivo; e o nome do segredo em `models.properties` não é aceito pelo Floci no `GetSecretValue`, só o ARN completo, o que prendeu uma reserva em cada modelo.
+
+### 189. Nova rodada paga, só dos casos cortados (01/01/2027, 16:07)
+
+- **Questão**: a passada do `claude-sonnet-5-6` aprovou 19 de 40 casos, com US$ 2,857588 no livro-caixa. Das 21 reprovações, 17 são `answer_too_long` nos casos de desenho. Repetir casos pede aval novo (entrada 186).
+- **Opções**: 1) subir o teto de saída, testar um caso e, se passar, repetir só os 17 cortados, com parada em US$ 4; 2) o mesmo plano, conduzido pela sessão anterior; 3) subir o teto sem gastar agora; perde: a escolha do modelo e o piloto esperam.
+- **Escolhida**: 1, pelo mantenedor.
+- **Fonte**: saída da passada das 15:03 às 15:16, respostas gravadas por caso e `spend.json`.
+
+### 190. O teto de saída por volta passa de 4.000 para 8.000 tokens (01/01/2027, 16:07)
+
+- **Questão**: o raciocínio do modelo conta na saída, e o desenho dos adaptadores já previa que 4.000 tokens podiam cortar a resposta.
+- **Opções**: 1) 8.000; ganha: cabe no prazo de 45 s da chamada, porque as voltas no teto levaram de 16 a 26 s; perde: a reserva de cada volta sobe, e a folga no prazo é pequena; 2) mais que 8.000; perde: estoura o prazo da chamada, que é definição do mantenedor; 3) reduzir o raciocínio do modelo; perde: muda a qualidade sem medida.
+- **Escolhida**: 1, aprovada pelo mantenedor com a entrada 189.
+
+### 191. A recusa de cobrança termina a volta como `MISCONFIGURED` (01/01/2027, 15:20)
+
+- **Questão**: a falta de crédito aparecia como `UNKNOWN` e era repetida (entrada 188).
+- **Opções**: 1) o estado `MISCONFIGURED`, que já existe; ganha: não repete e não conta no disjuntor; perde: a pessoa lê "O fornecedor do modelo recusou o pedido" em vez de "está fora do ar"; 2) só o motivo no log; perde: o pedido sem crédito continua repetido; 3) um estado novo; perde: muda a porta para um caso que já cabe nela.
+- **Escolhida**: 1. A mudança da frase foi mostrada ao mantenedor antes da aprovação das 16:07.
+- **Como**: a biblioteca descarta o código do erro, então ele é lido no cliente HTTP do adaptador, de uma lista fechada. A reserva só volta quando nada foi gerado: nenhum evento de saída antes, `output` vazio e consumo ausente ou zero.
+- **Não confirmado**: a documentação lista os códigos para o HTTP 429, e não diz se o `response.failed` usa os mesmos. Código fora da lista sai no log como `other`.
+- **Prova**: 141 testes do adaptador aprovados às 15:25.
+
+### 192. O Sonnet passa a usar o esforço `low` (01/01/2027, 19:24)
+
+- **Questão**: com 8.000 tokens por volta (entrada 190), o `D-02` foi cortado de novo, com US$ 0,145369 e a segunda volta no teto. A condição da entrada 189 não foi cumprida, e os outros 16 não rodaram.
+- **Indício, não prova**: o livro-caixa não separa raciocínio de resposta. Os roteiros de resposta (672 caracteres no `D-12`, 2.166 no `D-02`) subestimam a resposta real, porque omitem campos que o contrato lista. Com todos os campos, o `D-04`, de 10 chamadas, daria cerca de 1.100 tokens (estimativa por caracteres), ainda bem menos que os 4.000 em que foi cortado. Uma volta de 8.000 tokens levou cerca de 40 s, e o prazo é de 45 s.
+- **Hipótese descartada**: que o modelo rodasse em `high`. No `claude-sonnet-5-6` o padrão é `medium` (página `effort` da Anthropic); `high` é o padrão do Sonnet 5 e do 5.5.
+- **Opções**: 1) esforço `low`; perde: o modelo confere menos o próprio trabalho, e os 19 casos aprovados foram medidos em `medium`; 2) prazo de 90 s e teto de 16.000 tokens; perde: espera e custo maiores, e ainda pode cortar; 3) piloto sem desenho; perde: o piloto fica sem a criação de processo.
+- **Escolhida**: 1, pelo mantenedor. Testa o `D-02` e, se passar, os outros 16, com o livro-caixa em no máximo US$ 6,857588. Repetir os 19 em `low` pede aval novo.
+- **Como**: `output_config.effort` por `customParameters`, porque a biblioteca não tem opção própria; o teste de contrato confere que chega à raiz do pedido. A OpenAI continua em `medium`.
+
+### 193. O esforço `low` não resolveu, e a causa passa a ser lida no fluxo (01/01/2027, 19:32)
+
+- **Resultado**: o `D-02` em `low` foi cortado de novo, com US$ 0,147487 (livro-caixa em US$ 3,150444). As três primeiras voltas somaram cerca de 1.500 tokens de saída; a quarta foi sozinha até os 8.000. Os outros 16 não rodaram.
+- **Questão**: o que a volta que dispara escreve. Só chegam ao serviço as chamadas completas, e a parte cortada não fica gravada.
+- **Opções**: 1) gravar o fluxo cru de uma chamada do `D-02`; ganha: separa raciocínio de argumento de ferramenta; perde: cerca de US$ 0,15 sem garantia de aprovação do caso; 2) mudar outro limite e repetir; perde: paga por mais um palpite, e três ajustes de limite ou esforço já foram tentados ou descartados.
+- **Escolhida**: 1, pelo caminho recomendado. O mantenedor autorizou às 20:39: a chamada, a correção se a causa ficar clara, a repetição do `D-02` e, se passar, os outros 16, com a mesma parada em US$ 6,857588.
+- **Como**: registro temporário no cliente HTTP da Anthropic, só com a resposta e dado sintético, sem a chave e fora do commit. Sai do código depois da leitura.
+
+### 194. Cada ferramenta de operação pede só os campos dela (01/01/2027, 20:45)
+
+- **Causa do corte**: o fluxo do `D-02` mostra zero token de raciocínio na volta cortada. O modelo desenhava certo, mas cada chamada repetia todos os campos do contrato de operação, quase todos vazios, com cerca de 350 caracteres por chamada. Custo da leitura: US$ 0,131981.
+- **Opções**: 1) cada ferramenta pede só os campos que a operação usa, e o serviço completa os demais com o vazio; ganha: menos tokens, tempo e custo em toda resposta; perde: muda o que o modelo lê; 2) subir o teto e o prazo; perde: paga e espera por campo vazio; 3) deixar os campos opcionais; perde: o modo estrito exige todos os campos da ferramenta.
+- **Escolhida**: 1, pelo caminho recomendado que o mantenedor autorizou (entrada 193). O contrato gravado e o da tela não mudam, e a `revise_operation`, que serve a todas as operações, continua com todos os campos.
+- **Esforço**: a entrada 192 é desfeita, e o Sonnet volta ao padrão `medium`, porque o raciocínio não era a causa. O teto de 8.000 tokens (entrada 190) fica, como folga para desenhos maiores.
+
+### 195. Resultado dos 17 casos cortados, com o contrato enxuto (01/01/2027, 20:59)
+
+- **Resultado**: nenhum corte. 12 dos 17 aprovados: o `D-02` e os `D-03` a `D-12` e `D-14`. Reprovaram as cinco variações do `D-01`, por conteúdo. O `D-02` caiu de US$ 0,13 cortado para US$ 0,085 aprovado.
+- **Gasto da rodada**: US$ 1,494942 desde a entrada 189; livro-caixa em US$ 4,352530, abaixo da parada de US$ 6,857588.
+- **O que reprovou no `D-01`**: nomes e chaves exatos (`Valor` contra `Valor do pedido`, `urgente` contra `urgencia`), tipos de bloco exatos e a contagem de perguntas. O modelo perguntou o que acontece depois que a Diretoria aprova, o que o texto não diz. Nas variações `3` e `3-above`, a comparação saiu certa (`>` 1000).
+- **Limite da medida**: os 19 casos aprovados antes rodaram com o contrato antigo, e não foram repetidos.
+- **Em aberto, para o mantenedor**: as conferências de `D-01`, `F-01` e `X-01`, e a escolha do modelo.
+
+### 196. As correções vão à `main` numa sub-issue própria (01/01/2027, 21:00)
+
+- **Questão**: o PR precisa fechar uma issue, e a #277 ainda espera a escolha do modelo.
+- **Opções**: 1) sub-issue da #275 só com as correções; ganha: o código entra já, e a conferência no Floci pode começar; 2) esperar a escolha e fechar a #277 no mesmo PR; perde: as correções ficam paradas na máquina.
+- **Escolhida**: 1, como nas correções anteriores da entrega (#383 e #385).
