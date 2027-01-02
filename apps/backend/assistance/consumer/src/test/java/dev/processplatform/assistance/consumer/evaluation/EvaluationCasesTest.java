@@ -59,7 +59,7 @@ class EvaluationCasesTest {
             evaluated -> evaluated.id().substring(0, 1), TreeMap::new,
             Collectors.counting()));
 
-    assertEquals(Map.of("A", 3L, "B", 9L, "D", 18L, "E", 8L, "F", 3L, "N", 3L,
+    assertEquals(Map.of("A", 3L, "B", 9L, "D", 19L, "E", 8L, "F", 3L, "N", 3L,
         "P", 5L, "X", 3L), perGroup);
   }
 
