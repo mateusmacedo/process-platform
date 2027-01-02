@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
+import type { BoardWorld } from './support/board-service/world';
 import { makeRoom, openLinkedPicker } from './support/process-assembly-screen';
 import {
   issueStatus,
@@ -20,6 +21,14 @@ async function openEmptyCanvas(page: Page) {
   const confirm = page.getByRole('dialog', { name: 'Limpar o canvas' });
   await confirm.getByRole('button', { name: 'Limpar' }).click();
   await expect(nodes(page)).toHaveCount(0);
+}
+
+const PROCESS_ROLES = ['Analista', 'Suporte', 'Atendimento'] as const;
+
+function defineRoles(board: BoardWorld) {
+  for (const name of PROCESS_ROLES) {
+    board.defineRole({ id: name, name, permissions: [] });
+  }
 }
 
 interface Fields {
@@ -81,7 +90,9 @@ function allowLongAssembly() {
 test.describe('editor de processos: fluxo de referência', () => {
   test('monta do canvas vazio o processo com retorno, expiração, paralelismo e evento de borda', async ({
     page,
+    board,
   }) => {
+    defineRoles(board);
     allowLongAssembly();
     await openEmptyCanvas(page);
     await page.getByRole('button', { name: 'Inserir Início' }).click();
@@ -95,7 +106,7 @@ test.describe('editor de processos: fluxo de referência', () => {
       from: 'Saída de Retorno',
       kind: 'Tarefa humana',
       title: 'Analisar pedido',
-      fields: { 'Papel responsável': 'Analista' },
+      choices: { 'Papel responsável': 'Analista' },
     });
     await createFrom(page, {
       from: 'Saída de Analisar pedido',
@@ -147,7 +158,7 @@ test.describe('editor de processos: fluxo de referência', () => {
       from: 'Saída Erro técnico de Falha no registro',
       kind: 'Tarefa humana',
       title: 'Registrar à mão',
-      fields: { 'Papel responsável': 'Suporte' },
+      choices: { 'Papel responsável': 'Suporte' },
     });
     await createFrom(page, {
       from: 'Saída de Registrar',
@@ -159,7 +170,7 @@ test.describe('editor de processos: fluxo de referência', () => {
       from: 'Ramo Caminho 2 de Dividir',
       kind: 'Tarefa humana',
       title: 'Avisar cliente',
-      fields: { 'Papel responsável': 'Atendimento' },
+      choices: { 'Papel responsável': 'Atendimento' },
     });
 
     await createFrom(page, {
@@ -178,7 +189,7 @@ test.describe('editor de processos: fluxo de referência', () => {
       from: 'Saída de Juntar',
       kind: 'Tarefa humana',
       title: 'Concluir',
-      fields: { 'Papel responsável': 'Analista' },
+      choices: { 'Papel responsável': 'Analista' },
     });
     await createFrom(page, {
       from: 'Saída de Concluir',

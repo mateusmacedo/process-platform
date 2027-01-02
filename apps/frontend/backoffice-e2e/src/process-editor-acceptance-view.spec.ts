@@ -183,7 +183,13 @@ test.describe('editor de processos: aceite do enquadramento e da persistência',
 
   test('reabre o rascunho com as conexões, as posições e o responsável', async ({
     page,
+    board,
   }) => {
+    board.defineRole({
+      id: 'role-finance',
+      name: 'Financeiro',
+      permissions: [],
+    });
     await openEditor(page);
     await page
       .getByLabel('Inserir bloco na conexão de Primeira etapa para Fim')
@@ -193,7 +199,9 @@ test.describe('editor de processos: aceite do enquadramento e da persistência',
       .getByRole('button', { name: /^Tarefa humana/ })
       .click();
     await properties(page).getByLabel('Título', { exact: true }).fill('Pagar');
-    await properties(page).getByLabel('Papel responsável').fill('Financeiro');
+    await properties(page)
+      .getByLabel('Papel responsável')
+      .selectOption('Financeiro');
     const blockTexts = ['Início', 'Primeira etapa', 'Pagar', 'Fim'];
     const saved = await positionsOf(page, blockTexts);
 

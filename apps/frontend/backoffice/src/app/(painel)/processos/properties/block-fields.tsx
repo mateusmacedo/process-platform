@@ -1,5 +1,3 @@
-import { CFormInput } from '@coreui/react';
-import { useId } from 'react';
 import { AssistedRule } from '../assisted-rule/assisted-rule';
 import {
   blockName,
@@ -41,6 +39,7 @@ import { MilestoneField } from './milestone-field';
 import { OldMessageTexts } from './old-message-texts';
 import { OutcomeField, OutcomeLabelField } from './outcome-fields';
 import type { PanelCommands } from './panel-commands';
+import { RoleSelect } from './role-select';
 import { PriorityField, SubjectField } from './task-brief-fields';
 import { OptionalDuration } from './time-inputs';
 import { WaitDeadlineField } from './wait-deadline-field';
@@ -128,9 +127,8 @@ function isShown(node: ProcessNode, field: BlockField): boolean {
   return !(FREE_TEXT_OF_ACTIVITY.has(field) && replacesFreeText);
 }
 
-/** Com raias, o papel é o da raia e muda pela raia; sem raias, é o nome digitado. */
+/** Com raias, o papel é o da raia e muda pela raia; sem raias, é escolhido entre os do espaço. */
 function RoleField({ node, lanes, update }: Readonly<FieldProps>) {
-  const id = useId();
   const kind = kindOf(node);
   const label = fieldLabel({ kind, field: 'role' });
   if (lanes.length > 0) {
@@ -144,12 +142,10 @@ function RoleField({ node, lanes, update }: Readonly<FieldProps>) {
     );
   }
   return (
-    <CFormInput
-      id={id}
+    <RoleSelect
       label={label}
-      className="mb-3"
-      value={node.data.role ?? ''}
-      onChange={(event) => update({ role: event.target.value })}
+      roleName={node.data.role ?? ''}
+      onChoose={(role) => update({ role })}
     />
   );
 }
