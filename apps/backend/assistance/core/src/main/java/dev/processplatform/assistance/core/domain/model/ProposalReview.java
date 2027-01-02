@@ -11,10 +11,7 @@ import java.util.regex.Pattern;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Graph;
-import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.Node;
-import dev.processplatform.process.graph.domain.model.NodeField;
-import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
@@ -133,7 +130,7 @@ final class ProposalReview {
     Graph after = checked.after();
     if (intent.drawsTheLevel()) {
       proposed.requireInputsWithinLimit();
-      requireRoutedDecisions(canonical, after);
+      RoutedDecisions.require(canonical, design, after);
       activities.requireComplete(canonical, design, after);
       LostData.requireNone(canonical, design, after);
     }
@@ -142,7 +139,7 @@ final class ProposalReview {
         ? List.of()
         : ChangedSteps.between(design, after, canonical.operations());
     return canonical.reviewed(bypassed, changes,
-        unguaranteedDataOf(canonical, after));
+        UnguaranteedData.of(canonical, after));
   }
 
   /** O desenho como ficaria e a proposta com os valores canônicos. */
@@ -204,21 +201,6 @@ final class ProposalReview {
         || type == OperationType.SET_DEADLINE;
   }
 
-  private static List<UnguaranteedData> unguaranteedDataOf(Proposal proposal,
-      Graph after) {
-    List<UnguaranteedData> unguaranteed = new ArrayList<>();
-    for (ProposedOperation operation : proposal.operations()) {
-      if (operation.type() == OperationType.SET_BRANCH_COMPARISON
-          && !GraphPaths.alwaysBefore(after, operation.nodeId())
-              .contains(operation.dataNodeId())) {
-        unguaranteed.add(new UnguaranteedData(operation.nodeId(),
-            operation.branchId(), operation.dataNodeId(),
-            operation.dataKey()));
-      }
-    }
-    return unguaranteed;
-  }
-
   private void requireAllowed(ProposedOperation operation) {
     if (!intent.allows(operation.type())) {
       throw outOfContract();
@@ -272,49 +254,6 @@ final class ProposalReview {
     requireSelected(operation.branchId(), selection.branchId());
     if (proposal.compares(operation.nodeId(), operation.branchId())) {
       throw outOfContract();
-    }
-  }
-
-  /**
-   * WHY: a decisão nova que ganha regra passa a decidir sozinha, e o ramo sem
-   * condição nem padrão a deixaria sem caminho. A pergunta sobre ela adia a
-   * conferência, porque o destino ainda depende da pessoa.
-   */
-  private void requireRoutedDecisions(Proposal proposal, Graph after) {
-    for (Node node : after.nodes()) {
-      if (isNewAutomaticDecision(proposal, node)
-          && !isAskedAbout(proposal, node.id())) {
-        requireEveryBranchRouted(proposal, node);
-      }
-    }
-  }
-
-  private boolean isNewAutomaticDecision(Proposal proposal, Node node) {
-    return node.kind() == NodeKind.DECISION && design.node(node.id()).isEmpty()
-        && proposal.operations().stream()
-            .anyMatch(operation -> isRoutingOf(operation, node.id()));
-  }
-
-  private static boolean isRoutingOf(ProposedOperation operation,
-      String nodeId) {
-    return (operation.type() == OperationType.SET_BRANCH_COMPARISON
-        || operation.type() == OperationType.SET_DEFAULT_BRANCH)
-        && operation.nodeId().equals(nodeId);
-  }
-
-  private static boolean isAskedAbout(Proposal proposal, String nodeId) {
-    return proposal.openQuestions().stream()
-        .anyMatch(question -> question.nodeId().equals(nodeId));
-  }
-
-  private static void requireEveryBranchRouted(Proposal proposal,
-      Node decision) {
-    String fallback = decision.data().text(NodeField.DEFAULT_BRANCH_ID);
-    for (Branch branch : decision.data().branches()) {
-      if (!branch.id().equals(fallback)
-          && !proposal.compares(decision.id(), branch.id())) {
-        throw outOfContract();
-      }
     }
   }
 

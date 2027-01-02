@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -190,6 +191,34 @@ class ChangeProcessReviewTest {
   }
 
   @Test
+  void renamesAStepWhoseDataAConditionReads() {
+    assertAccepted(change(new ProposalJson().operation("renameStep", "nodeId",
+        Purchase.REQUEST, "label", "Nome bem diferente")));
+  }
+
+  @Test
+  void removesTheFirstOfTwoStepsWithTheSameNameWhenTheSecondIsRead() {
+    ProposalJson withoutTheTwin = new ProposalJson().operation("removeStep",
+        "nodeId", "gemea");
+
+    assertAccepted(change(withATwinBefore("etapas.pedido_2.valor > 1000"),
+        withoutTheTwin));
+    assertRefused(SuggestionFailure.UNKNOWN_REFERENCE, change(
+        withATwinBefore("etapas.pedido.valor > 1000"), withoutTheTwin));
+  }
+
+  @Test
+  void acceptsAnAnswerThatOnlySaysWhatWasLeftOut() {
+    ProposalVerdict verdict = review(Purchase.graph())
+        .of(new ProposalJson().limitation("Não há atividade que faça isso.")
+            .explained(""));
+
+    assertAccepted(verdict);
+    assertEquals(List.of("Não há atividade que faça isso."),
+        verdict.proposal().explanation().limitations());
+  }
+
+  @Test
   void removesAStepWhenTheConditionThatReadItIsRewritten() {
     assertAccepted(change(withoutTheRequest()
         .operation("addStep", "id", "novo", "kind", "human-task", "label",
@@ -353,6 +382,22 @@ class ChangeProcessReviewTest {
   private static ProposalJson withoutTheRequest() {
     return new ProposalJson().operation("removeStep", "nodeId",
         Purchase.REQUEST).question("O que vem no lugar?", "");
+  }
+
+  /** Dois blocos "Pedido": o primeiro fica com a chave sem número. */
+  private static Graph withATwinBefore(String condition) {
+    List<Node> nodes = new ArrayList<>(Purchase.graph().nodes());
+    Node read = Purchase.graph().node(Purchase.REQUEST).orElseThrow();
+    nodes.add(0, new Node("gemea", read.kind(), read.label(), read.laneId(),
+        read.parentId(), read.data()));
+    nodes.replaceAll(node -> node.id().equals(Purchase.DECISION)
+        ? node.with(NodeField.BRANCHES,
+            List.of(new Branch(Purchase.HIGH, "Acima do limite", condition,
+                null),
+                new Branch(Purchase.NORMAL, "Dentro do limite", null,
+                    null)))
+        : node);
+    return Graph.of(nodes, Purchase.graph().edges());
   }
 
   private static Graph with(Node added) {
