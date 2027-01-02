@@ -85,7 +85,7 @@ var clientMeasuredRoutes = map[string]bool{
 
 // WHY: a ação vira dimensão de medida; a lista é fechada e repetida no painel.
 var clientActions = map[string]bool{
-	"create_process": true, "publish_version": true, "create_connection": true,
+	"create_process": true, "instruct_process": true, "publish_version": true, "create_connection": true,
 	"create_partner": true, "start_run": true, "decide_task": true, "resolve_incident": true,
 	"invite_person": true, "create_workspace": true, "create_role": true, "create_card": true,
 	"verify_rule": true,
