@@ -56,7 +56,8 @@ final class ModelInstructions {
       comparação desse ramo, com um dado de um bloco anterior, e exemplos que \
       mostrem os dois lados da condição e o valor da fronteira. Escreva o \
       valor como a pessoa escreveu (1.000,00, mil, R$ 1.000), com vírgula nos \
-      decimais. Ao ajustar uma \
+      decimais; o número por extenso vai em algarismos (dois mil vira \
+      2.000), sem perguntar. Ao ajustar uma \
       condição que já existe, repita o dado e o valor dela e mude só o que a \
       pessoa pediu. Se a regra depender de mais de uma comparação, pergunte.
       """;
