@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.Branch;
@@ -28,6 +29,17 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * ou muda algo fora da seleção.
  */
 final class ProposedDesign {
+
+  /** O que muda o desenho depois que os blocos novos existem. */
+  private final Map<OperationType, Consumer<ProposedOperation>> changes = Map
+      .of(OperationType.INSERT_STEP, this::insertStep, OperationType.CONNECT,
+          this::connect, OperationType.SET_DEFAULT_BRANCH, this::markDefault,
+          OperationType.SET_OUTCOME, this::finishWith,
+          OperationType.SET_ACTIVITY, this::run,
+          OperationType.SET_ACTIVITY_INPUT, this::feed,
+          OperationType.RENAME_STEP, this::rename, OperationType.RECONNECT,
+          this::reconnect, OperationType.DISCONNECT, this::disconnect,
+          OperationType.REMOVE_STEP, this::remove);
 
   private final SuggestionSelection selection;
   private final Set<String> existing = new LinkedHashSet<>();
@@ -79,21 +91,9 @@ final class ProposedDesign {
    * blocos novos existem.
    */
   void link(ProposedOperation operation) {
-    switch (operation.type()) {
-      case INSERT_STEP -> insertStep(operation);
-      case CONNECT -> connect(operation);
-      case SET_DEFAULT_BRANCH -> markDefault(operation);
-      case SET_OUTCOME -> finishWith(operation);
-      case SET_ACTIVITY -> run(operation);
-      case SET_ACTIVITY_INPUT -> feed(operation);
-      case RENAME_STEP -> rename(operation);
-      case RECONNECT -> reconnect(operation);
-      case DISCONNECT -> disconnect(operation);
-      case REMOVE_STEP -> remove(operation);
-      case ADD_STEP, ADD_BRANCH, ADD_FIELD, SET_BRANCH_COMPARISON,
-          SET_FIELD_RULE, SET_ASSIGNEE, SET_DEADLINE ->
-        {
-        }
+    Consumer<ProposedOperation> change = changes.get(operation.type());
+    if (change != null) {
+      change.accept(operation);
     }
   }
 

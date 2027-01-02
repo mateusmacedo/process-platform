@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -83,7 +84,7 @@ final class ActivityReview {
       return;
     }
     Set<String> filled = node.data().inputMappings().stream()
-        .map(mapping -> mapping.key()).collect(Collectors.toSet());
+        .map(DataMapping::key).collect(Collectors.toSet());
     for (CatalogActivity.Input input : activity.inputs()) {
       if (input.required() && input.isWritable()
           && !filled.contains(input.key())) {
@@ -135,12 +136,11 @@ final class ActivityReview {
   private static String expressionOf(TextWithData text, boolean asText,
       Graph after) {
     return text.pieces().stream().map(piece -> switch (piece) {
-      case TextWithData.Literal literal ->
-        ConditionWriting.quoted(literal.text());
-      case TextWithData.Citation cited -> {
+      case TextWithData.Literal(String written) ->
+        ConditionWriting.quoted(written);
+      case TextWithData.Citation(String nodeId, String dataKey) -> {
         String path = ExpressionEngine.STEPS_ROOT + "."
-            + OfferedData.stepKeyOf(after, cited.nodeId()) + "."
-            + cited.dataKey();
+            + OfferedData.stepKeyOf(after, nodeId) + "." + dataKey;
         yield asText ? "string(" + path + ")" : path;
       }
     }).collect(Collectors.joining(" + "));

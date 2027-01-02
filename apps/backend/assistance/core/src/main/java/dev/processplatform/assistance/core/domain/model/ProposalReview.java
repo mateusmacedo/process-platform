@@ -15,7 +15,6 @@ import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
-import dev.processplatform.process.graph.domain.model.OfferedStep;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
@@ -136,7 +135,7 @@ final class ProposalReview {
       proposed.requireInputsWithinLimit();
       requireRoutedDecisions(canonical, after);
       activities.requireComplete(canonical, design, after);
-      requireNoLostData(canonical, after);
+      LostData.requireNone(canonical, design, after);
     }
     List<String> bypassed = GuardedApprovals.bypassed(design, after);
     List<StepChange> changes = selection.hasNode()
@@ -271,35 +270,9 @@ final class ProposalReview {
   private void requireDefaultBranch(Proposal proposal,
       ProposedOperation operation) {
     requireSelected(operation.branchId(), selection.branchId());
-    if (isCompared(proposal, operation.nodeId(), operation.branchId())) {
+    if (proposal.compares(operation.nodeId(), operation.branchId())) {
       throw outOfContract();
     }
-  }
-
-  /**
-   * Recusa a proposta que tira um bloco e deixa uma condição lendo o dado dele.
-   */
-  private void requireNoLostData(Proposal proposal, Graph after) {
-    for (String lost : keysOnlyIn(design, after)) {
-      Pattern reading = Pattern.compile(
-          "\\b" + ExpressionEngine.STEPS_ROOT + "\\." + lost + "\\b");
-      for (Node node : after.nodes()) {
-        for (Branch branch : node.data().branches()) {
-          if (branch.condition() != null
-              && reading.matcher(branch.condition()).find()
-              && !isCompared(proposal, node.id(), branch.id())) {
-            throw unknownReference();
-          }
-        }
-      }
-    }
-  }
-
-  private static Set<String> keysOnlyIn(Graph before, Graph after) {
-    Set<String> keys = new HashSet<>();
-    OfferedStep.of(before).forEach(step -> keys.add(step.key()));
-    OfferedStep.of(after).forEach(step -> keys.remove(step.key()));
-    return keys;
   }
 
   /**
@@ -339,19 +312,10 @@ final class ProposalReview {
     String fallback = decision.data().text(NodeField.DEFAULT_BRANCH_ID);
     for (Branch branch : decision.data().branches()) {
       if (!branch.id().equals(fallback)
-          && !isCompared(proposal, decision.id(), branch.id())) {
+          && !proposal.compares(decision.id(), branch.id())) {
         throw outOfContract();
       }
     }
-  }
-
-  private static boolean isCompared(Proposal proposal, String nodeId,
-      String branchId) {
-    return proposal.operations().stream()
-        .anyMatch(operation -> operation
-            .type() == OperationType.SET_BRANCH_COMPARISON
-            && operation.nodeId().equals(nodeId)
-            && operation.branchId().equals(branchId));
   }
 
   private ProposedOperation requireComparison(ProposedOperation operation,

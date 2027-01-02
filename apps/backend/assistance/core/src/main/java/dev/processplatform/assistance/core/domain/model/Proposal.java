@@ -65,6 +65,14 @@ public record Proposal(List<ProposedOperation> operations,
         List.of(), false);
   }
 
+  /** Se a proposta escreve a condição deste ramo. */
+  boolean compares(String nodeId, String branchId) {
+    return operations.stream().anyMatch(operation -> operation
+        .type() == OperationType.SET_BRANCH_COMPARISON
+        && operation.nodeId().equals(nodeId)
+        && operation.branchId().equals(branchId));
+  }
+
   Proposal reviewed(List<String> bypassed, List<StepChange> changes) {
     return reviewed(bypassed, changes, unguaranteedData);
   }
