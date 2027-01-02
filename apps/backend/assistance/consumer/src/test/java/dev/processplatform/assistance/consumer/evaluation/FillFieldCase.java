@@ -17,8 +17,13 @@ import dev.processplatform.assistance.core.domain.model.FillSource;
 record FillFieldCase(String id, String intent, String field, String text,
     List<Round> rounds) {
 
+  /**
+   * NOTE: {@code expect} é o do roteiro fixo, exato; {@code accept} é o que se
+   * aceita de um modelo, que escreve com as palavras dele.
+   */
   record Round(String id, List<FillSource> sources, List<Turn> script,
-      Expectation expect) {
+      Expectation expect,
+      EvaluationCase.Expectation accept) {
 
     @Override
     public String toString() {

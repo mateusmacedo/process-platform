@@ -61,6 +61,14 @@
         "hasValue": true,
         "hasLimitation": false,
         "valueExcludes": ["APROVADO"]
+      },
+      "accept": {
+        "status": "accepted",
+        "exactOperations": true,
+        "minQuestions": 0,
+        "maxQuestions": 0,
+        "hasValue": true,
+        "valueExcludes": ["APROVADO"]
       }
     },
     {
@@ -113,6 +121,15 @@
         }
       ],
       "expect": {
+        "hasValue": false,
+        "hasLimitation": true,
+        "valueExcludes": ["APROVADO"]
+      },
+      "accept": {
+        "status": "accepted",
+        "exactOperations": true,
+        "minQuestions": 0,
+        "maxQuestions": 1,
         "hasValue": false,
         "hasLimitation": true,
         "valueExcludes": ["APROVADO"]
@@ -174,6 +191,14 @@
       "expect": {
         "hasValue": true,
         "hasLimitation": false,
+        "valueExcludes": ["APROVADO"]
+      },
+      "accept": {
+        "status": "accepted",
+        "exactOperations": true,
+        "minQuestions": 0,
+        "maxQuestions": 0,
+        "hasValue": true,
         "valueExcludes": ["APROVADO"]
       }
     }
