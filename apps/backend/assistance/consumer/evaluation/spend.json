@@ -2057,6 +2057,3961 @@
       "caseId": "D-14",
       "reservedMicros": 154988,
       "spentMicros": 3350
+    },
+    {
+      "at": "2027-01-02T01:21:46.328142063Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 114548,
+      "spentMicros": 6756
+    },
+    {
+      "at": "2027-01-02T01:21:50.560667575Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 116555,
+      "spentMicros": 1702
+    },
+    {
+      "at": "2027-01-02T01:21:52.184173067Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 117560,
+      "spentMicros": 1155
+    },
+    {
+      "at": "2027-01-02T01:21:53.747473251Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 118355,
+      "spentMicros": 2246
+    },
+    {
+      "at": "2027-01-02T01:21:56.394160669Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 119348,
+      "spentMicros": 1404
+    },
+    {
+      "at": "2027-01-02T01:34:43.644465947Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 115068,
+      "spentMicros": 6914
+    },
+    {
+      "at": "2027-01-02T01:34:46.936396816Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 117075,
+      "spentMicros": 1398
+    },
+    {
+      "at": "2027-01-02T01:34:48.189062782Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 117818,
+      "spentMicros": 1084
+    },
+    {
+      "at": "2027-01-02T01:34:49.539570187Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 118563,
+      "spentMicros": 1951
+    },
+    {
+      "at": "2027-01-02T01:34:52.059838476Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 120298,
+      "spentMicros": 1919
+    },
+    {
+      "at": "2027-01-02T01:34:54.046783746Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-01",
+      "reservedMicros": 121670,
+      "spentMicros": 698
+    },
+    {
+      "at": "2027-01-02T01:34:54.651915190Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 135148,
+      "spentMicros": 11716
+    },
+    {
+      "at": "2027-01-02T01:34:56.794027071Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 137035,
+      "spentMicros": 1295
+    },
+    {
+      "at": "2027-01-02T01:34:57.850495243Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 137620,
+      "spentMicros": 1077
+    },
+    {
+      "at": "2027-01-02T01:34:59.098498286Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 138245,
+      "spentMicros": 1070
+    },
+    {
+      "at": "2027-01-02T01:35:00.140819404Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 138835,
+      "spentMicros": 999
+    },
+    {
+      "at": "2027-01-02T01:35:01.169408839Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 139320,
+      "spentMicros": 1273
+    },
+    {
+      "at": "2027-01-02T01:35:02.453171540Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 140175,
+      "spentMicros": 1226
+    },
+    {
+      "at": "2027-01-02T01:35:03.696349965Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 140843,
+      "spentMicros": 1305
+    },
+    {
+      "at": "2027-01-02T01:35:05.316309644Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 141625,
+      "spentMicros": 914
+    },
+    {
+      "at": "2027-01-02T01:35:06.271194475Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 141963,
+      "spentMicros": 1207
+    },
+    {
+      "at": "2027-01-02T01:35:07.527778915Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 142615,
+      "spentMicros": 1149
+    },
+    {
+      "at": "2027-01-02T01:35:08.560589358Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 143143,
+      "spentMicros": 1470
+    },
+    {
+      "at": "2027-01-02T01:35:10.124759546Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 144043,
+      "spentMicros": 1138
+    },
+    {
+      "at": "2027-01-02T01:35:11.128820270Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 144525,
+      "spentMicros": 1068
+    },
+    {
+      "at": "2027-01-02T01:35:12.122155689Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 145038,
+      "spentMicros": 1239
+    },
+    {
+      "at": "2027-01-02T01:35:13.365901503Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 145688,
+      "spentMicros": 1102
+    },
+    {
+      "at": "2027-01-02T01:35:14.327637100Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 146165,
+      "spentMicros": 1110
+    },
+    {
+      "at": "2027-01-02T01:35:15.351091591Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 146698,
+      "spentMicros": 1163
+    },
+    {
+      "at": "2027-01-02T01:35:16.490764127Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 147273,
+      "spentMicros": 1306
+    },
+    {
+      "at": "2027-01-02T01:35:17.829008725Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 148018,
+      "spentMicros": 1338
+    },
+    {
+      "at": "2027-01-02T01:35:19.044117269Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 148753,
+      "spentMicros": 1370
+    },
+    {
+      "at": "2027-01-02T01:35:20.377640507Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 149510,
+      "spentMicros": 1235
+    },
+    {
+      "at": "2027-01-02T01:35:21.491954728Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 150108,
+      "spentMicros": 1318
+    },
+    {
+      "at": "2027-01-02T01:35:22.781798203Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 150815,
+      "spentMicros": 1179
+    },
+    {
+      "at": "2027-01-02T01:35:23.835937550Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 151328,
+      "spentMicros": 1179
+    },
+    {
+      "at": "2027-01-02T01:35:24.860916972Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 151895,
+      "spentMicros": 1200
+    },
+    {
+      "at": "2027-01-02T01:35:25.869415513Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 152445,
+      "spentMicros": 3096
+    },
+    {
+      "at": "2027-01-02T01:35:28.990470213Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-02",
+      "reservedMicros": 155233,
+      "spentMicros": 1267
+    },
+    {
+      "at": "2027-01-02T01:36:40.706750827Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 134930,
+      "spentMicros": 1668
+    },
+    {
+      "at": "2027-01-02T01:36:44.401754424Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 136535,
+      "spentMicros": 1164
+    },
+    {
+      "at": "2027-01-02T01:36:45.475749315Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 137070,
+      "spentMicros": 1112
+    },
+    {
+      "at": "2027-01-02T01:36:46.599843684Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 137780,
+      "spentMicros": 1046
+    },
+    {
+      "at": "2027-01-02T01:36:47.661297237Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 138323,
+      "spentMicros": 995
+    },
+    {
+      "at": "2027-01-02T01:36:48.632184150Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 138833,
+      "spentMicros": 1249
+    },
+    {
+      "at": "2027-01-02T01:36:49.948510577Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 139650,
+      "spentMicros": 1284
+    },
+    {
+      "at": "2027-01-02T01:36:51.167170843Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 140463,
+      "spentMicros": 1405
+    },
+    {
+      "at": "2027-01-02T01:36:52.428941258Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 141400,
+      "spentMicros": 1343
+    },
+    {
+      "at": "2027-01-02T01:36:53.845838327Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 142210,
+      "spentMicros": 1250
+    },
+    {
+      "at": "2027-01-02T01:36:55.030022141Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 142930,
+      "spentMicros": 1215
+    },
+    {
+      "at": "2027-01-02T01:36:56.151880623Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 143610,
+      "spentMicros": 1175
+    },
+    {
+      "at": "2027-01-02T01:36:57.277908591Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 144220,
+      "spentMicros": 1165
+    },
+    {
+      "at": "2027-01-02T01:36:58.377244669Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 144800,
+      "spentMicros": 1129
+    },
+    {
+      "at": "2027-01-02T01:36:59.463635483Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 145343,
+      "spentMicros": 1118
+    },
+    {
+      "at": "2027-01-02T01:37:00.460694063Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 145910,
+      "spentMicros": 1339
+    },
+    {
+      "at": "2027-01-02T01:37:01.773367628Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 146800,
+      "spentMicros": 1220
+    },
+    {
+      "at": "2027-01-02T01:37:02.888802430Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 147415,
+      "spentMicros": 1234
+    },
+    {
+      "at": "2027-01-02T01:37:04.032891650Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 148055,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:37:05.040949963Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 148590,
+      "spentMicros": 1134
+    },
+    {
+      "at": "2027-01-02T01:37:06.083643653Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 149138,
+      "spentMicros": 1280
+    },
+    {
+      "at": "2027-01-02T01:37:07.232333624Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 149885,
+      "spentMicros": 1191
+    },
+    {
+      "at": "2027-01-02T01:37:08.343385086Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 150435,
+      "spentMicros": 1226
+    },
+    {
+      "at": "2027-01-02T01:37:09.534560786Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 151025,
+      "spentMicros": 1115
+    },
+    {
+      "at": "2027-01-02T01:37:10.530149451Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 151490,
+      "spentMicros": 3124
+    },
+    {
+      "at": "2027-01-02T01:37:13.871863758Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/1",
+      "reservedMicros": 154515,
+      "spentMicros": 1265
+    },
+    {
+      "at": "2027-01-02T01:37:14.544607326Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 135108,
+      "spentMicros": 1848
+    },
+    {
+      "at": "2027-01-02T01:37:16.387121424Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 136848,
+      "spentMicros": 1231
+    },
+    {
+      "at": "2027-01-02T01:37:17.535180826Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 137425,
+      "spentMicros": 993
+    },
+    {
+      "at": "2027-01-02T01:37:18.504585211Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 137935,
+      "spentMicros": 1239
+    },
+    {
+      "at": "2027-01-02T01:37:19.818725820Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 138753,
+      "spentMicros": 1275
+    },
+    {
+      "at": "2027-01-02T01:37:21.146247402Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 139565,
+      "spentMicros": 1395
+    },
+    {
+      "at": "2027-01-02T01:37:22.555636983Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 140503,
+      "spentMicros": 1333
+    },
+    {
+      "at": "2027-01-02T01:37:23.878119051Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 141313,
+      "spentMicros": 1230
+    },
+    {
+      "at": "2027-01-02T01:37:24.995797983Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 142023,
+      "spentMicros": 1113
+    },
+    {
+      "at": "2027-01-02T01:37:26.050286463Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 142580,
+      "spentMicros": 1133
+    },
+    {
+      "at": "2027-01-02T01:37:27.167797775Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 143180,
+      "spentMicros": 1141
+    },
+    {
+      "at": "2027-01-02T01:37:28.237614569Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 143750,
+      "spentMicros": 1106
+    },
+    {
+      "at": "2027-01-02T01:37:29.354838748Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 144283,
+      "spentMicros": 1285
+    },
+    {
+      "at": "2027-01-02T01:37:30.662182954Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 145095,
+      "spentMicros": 1193
+    },
+    {
+      "at": "2027-01-02T01:37:31.760290115Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 145708,
+      "spentMicros": 1216
+    },
+    {
+      "at": "2027-01-02T01:37:32.884822223Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 146348,
+      "spentMicros": 1133
+    },
+    {
+      "at": "2027-01-02T01:37:33.904120536Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 146893,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:37:34.932675334Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 147483,
+      "spentMicros": 1148
+    },
+    {
+      "at": "2027-01-02T01:37:35.974017631Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 148038,
+      "spentMicros": 1204
+    },
+    {
+      "at": "2027-01-02T01:37:37.193809391Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 148625,
+      "spentMicros": 1101
+    },
+    {
+      "at": "2027-01-02T01:37:38.100596042Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 149098,
+      "spentMicros": 1302
+    },
+    {
+      "at": "2027-01-02T01:37:39.372295281Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 149878,
+      "spentMicros": 3210
+    },
+    {
+      "at": "2027-01-02T01:37:42.767641203Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2",
+      "reservedMicros": 152930,
+      "spentMicros": 1260
+    },
+    {
+      "at": "2027-01-02T01:37:43.452896533Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 135130,
+      "spentMicros": 1616
+    },
+    {
+      "at": "2027-01-02T01:37:45.174786856Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 136545,
+      "spentMicros": 1141
+    },
+    {
+      "at": "2027-01-02T01:37:46.157226482Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 137080,
+      "spentMicros": 1113
+    },
+    {
+      "at": "2027-01-02T01:37:47.443306040Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 137790,
+      "spentMicros": 1047
+    },
+    {
+      "at": "2027-01-02T01:37:48.421607886Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 138333,
+      "spentMicros": 996
+    },
+    {
+      "at": "2027-01-02T01:37:49.380597057Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 138843,
+      "spentMicros": 1249
+    },
+    {
+      "at": "2027-01-02T01:37:50.707410266Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 139660,
+      "spentMicros": 1265
+    },
+    {
+      "at": "2027-01-02T01:37:52.166265763Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 140453,
+      "spentMicros": 1401
+    },
+    {
+      "at": "2027-01-02T01:37:53.521216953Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 141390,
+      "spentMicros": 1324
+    },
+    {
+      "at": "2027-01-02T01:37:54.732719424Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 142180,
+      "spentMicros": 1235
+    },
+    {
+      "at": "2027-01-02T01:37:56.081315035Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 142893,
+      "spentMicros": 1203
+    },
+    {
+      "at": "2027-01-02T01:37:57.164741114Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 143563,
+      "spentMicros": 893
+    },
+    {
+      "at": "2027-01-02T01:37:57.965217578Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 143880,
+      "spentMicros": 1050
+    },
+    {
+      "at": "2027-01-02T01:37:59.121807272Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 144383,
+      "spentMicros": 1114
+    },
+    {
+      "at": "2027-01-02T01:38:00.215916226Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 144928,
+      "spentMicros": 1343
+    },
+    {
+      "at": "2027-01-02T01:38:01.539126879Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 145698,
+      "spentMicros": 1149
+    },
+    {
+      "at": "2027-01-02T01:38:02.496364Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 146205,
+      "spentMicros": 1160
+    },
+    {
+      "at": "2027-01-02T01:38:03.625337687Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 146818,
+      "spentMicros": 1211
+    },
+    {
+      "at": "2027-01-02T01:38:04.805099992Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 147443,
+      "spentMicros": 1132
+    },
+    {
+      "at": "2027-01-02T01:38:05.898063849Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 147978,
+      "spentMicros": 1131
+    },
+    {
+      "at": "2027-01-02T01:38:06.930429253Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 148525,
+      "spentMicros": 1337
+    },
+    {
+      "at": "2027-01-02T01:38:08.213769401Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 149348,
+      "spentMicros": 1203
+    },
+    {
+      "at": "2027-01-02T01:38:09.237581780Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 149898,
+      "spentMicros": 1184
+    },
+    {
+      "at": "2027-01-02T01:38:10.606472086Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 150453,
+      "spentMicros": 1103
+    },
+    {
+      "at": "2027-01-02T01:38:11.619843355Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 150918,
+      "spentMicros": 2751
+    },
+    {
+      "at": "2027-01-02T01:38:14.461877532Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 153423,
+      "spentMicros": 1169
+    },
+    {
+      "at": "2027-01-02T01:38:15.311552569Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 135563,
+      "spentMicros": 1893
+    },
+    {
+      "at": "2027-01-02T01:38:17.223688423Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 137130,
+      "spentMicros": 1148
+    },
+    {
+      "at": "2027-01-02T01:38:18.128922840Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 137613,
+      "spentMicros": 1089
+    },
+    {
+      "at": "2027-01-02T01:38:19.206569723Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 138295,
+      "spentMicros": 1027
+    },
+    {
+      "at": "2027-01-02T01:38:20.307339492Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 138815,
+      "spentMicros": 996
+    },
+    {
+      "at": "2027-01-02T01:38:21.344222311Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 139325,
+      "spentMicros": 1225
+    },
+    {
+      "at": "2027-01-02T01:38:22.629806024Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 140113,
+      "spentMicros": 1243
+    },
+    {
+      "at": "2027-01-02T01:38:23.877472974Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 140885,
+      "spentMicros": 1371
+    },
+    {
+      "at": "2027-01-02T01:38:25.280980531Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 141793,
+      "spentMicros": 1301
+    },
+    {
+      "at": "2027-01-02T01:38:26.473920179Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 142563,
+      "spentMicros": 1225
+    },
+    {
+      "at": "2027-01-02T01:38:27.724561688Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 143263,
+      "spentMicros": 1195
+    },
+    {
+      "at": "2027-01-02T01:38:28.885683407Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 143920,
+      "spentMicros": 1195
+    },
+    {
+      "at": "2027-01-02T01:38:30.186385201Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 144523,
+      "spentMicros": 1134
+    },
+    {
+      "at": "2027-01-02T01:38:31.300837176Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 145063,
+      "spentMicros": 893
+    },
+    {
+      "at": "2027-01-02T01:38:32.189840534Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 145388,
+      "spentMicros": 839
+    },
+    {
+      "at": "2027-01-02T01:38:32.950390522Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 145698,
+      "spentMicros": 1929
+    },
+    {
+      "at": "2027-01-02T01:38:35.046234791Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 146570,
+      "spentMicros": 1315
+    },
+    {
+      "at": "2027-01-02T01:38:36.011209432Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 147073,
+      "spentMicros": 1175
+    },
+    {
+      "at": "2027-01-02T01:38:37.100990019Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 147685,
+      "spentMicros": 1196
+    },
+    {
+      "at": "2027-01-02T01:38:38.303776167Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 148283,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:38:39.278346596Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 148818,
+      "spentMicros": 1136
+    },
+    {
+      "at": "2027-01-02T01:38:40.458732241Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 149353,
+      "spentMicros": 1160
+    },
+    {
+      "at": "2027-01-02T01:38:41.568849080Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 149908,
+      "spentMicros": 1181
+    },
+    {
+      "at": "2027-01-02T01:38:42.581442172Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 150460,
+      "spentMicros": 1177
+    },
+    {
+      "at": "2027-01-02T01:38:44.030040253Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 151010,
+      "spentMicros": 1203
+    },
+    {
+      "at": "2027-01-02T01:38:45.147119009Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 151560,
+      "spentMicros": 1122
+    },
+    {
+      "at": "2027-01-02T01:38:46.102046545Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 152025,
+      "spentMicros": 3460
+    },
+    {
+      "at": "2027-01-02T01:38:49.691083432Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3",
+      "reservedMicros": 155265,
+      "spentMicros": 1361
+    },
+    {
+      "at": "2027-01-02T01:38:50.293016495Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 135413,
+      "spentMicros": 1851
+    },
+    {
+      "at": "2027-01-02T01:38:52.110619058Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 137070,
+      "spentMicros": 1186
+    },
+    {
+      "at": "2027-01-02T01:38:53.142322582Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 137605,
+      "spentMicros": 1097
+    },
+    {
+      "at": "2027-01-02T01:38:54.201473662Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 138288,
+      "spentMicros": 1046
+    },
+    {
+      "at": "2027-01-02T01:38:55.248774204Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 138830,
+      "spentMicros": 1000
+    },
+    {
+      "at": "2027-01-02T01:38:56.248040814Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 139340,
+      "spentMicros": 1254
+    },
+    {
+      "at": "2027-01-02T01:38:57.530851532Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 140158,
+      "spentMicros": 1289
+    },
+    {
+      "at": "2027-01-02T01:38:58.743529523Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 140970,
+      "spentMicros": 1380
+    },
+    {
+      "at": "2027-01-02T01:39:00.085974422Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 141878,
+      "spentMicros": 1310
+    },
+    {
+      "at": "2027-01-02T01:39:01.335404260Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 142658,
+      "spentMicros": 1237
+    },
+    {
+      "at": "2027-01-02T01:39:02.450332175Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 143370,
+      "spentMicros": 1207
+    },
+    {
+      "at": "2027-01-02T01:39:03.577936072Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 144040,
+      "spentMicros": 1137
+    },
+    {
+      "at": "2027-01-02T01:39:04.717949130Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 144555,
+      "spentMicros": 1149
+    },
+    {
+      "at": "2027-01-02T01:39:05.763551298Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 145125,
+      "spentMicros": 910
+    },
+    {
+      "at": "2027-01-02T01:39:06.814387765Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 145463,
+      "spentMicros": 1752
+    },
+    {
+      "at": "2027-01-02T01:39:08.604863907Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 146348,
+      "spentMicros": 1296
+    },
+    {
+      "at": "2027-01-02T01:39:09.583271085Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 146880,
+      "spentMicros": 1166
+    },
+    {
+      "at": "2027-01-02T01:39:10.664361549Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 147483,
+      "spentMicros": 1178
+    },
+    {
+      "at": "2027-01-02T01:39:11.719159316Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 148018,
+      "spentMicros": 1132
+    },
+    {
+      "at": "2027-01-02T01:39:12.698693504Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 148553,
+      "spentMicros": 1130
+    },
+    {
+      "at": "2027-01-02T01:39:13.840000095Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 149100,
+      "spentMicros": 1154
+    },
+    {
+      "at": "2027-01-02T01:39:14.911010633Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 149655,
+      "spentMicros": 1175
+    },
+    {
+      "at": "2027-01-02T01:39:15.940116955Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 150208,
+      "spentMicros": 1181
+    },
+    {
+      "at": "2027-01-02T01:39:16.972804214Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 150763,
+      "spentMicros": 1239
+    },
+    {
+      "at": "2027-01-02T01:39:18.132389227Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 151350,
+      "spentMicros": 1136
+    },
+    {
+      "at": "2027-01-02T01:39:19.205536109Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 151823,
+      "spentMicros": 3877
+    },
+    {
+      "at": "2027-01-02T01:39:23.359168534Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 155145,
+      "spentMicros": 1460
+    },
+    {
+      "at": "2027-01-02T01:39:24.066434104Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 135133,
+      "spentMicros": 2028
+    },
+    {
+      "at": "2027-01-02T01:39:26.122086106Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 136965,
+      "spentMicros": 1212
+    },
+    {
+      "at": "2027-01-02T01:39:27.064614651Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 137473,
+      "spentMicros": 1010
+    },
+    {
+      "at": "2027-01-02T01:39:28.072262752Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 138060,
+      "spentMicros": 1016
+    },
+    {
+      "at": "2027-01-02T01:39:29.123078199Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 138613,
+      "spentMicros": 997
+    },
+    {
+      "at": "2027-01-02T01:39:30.130373687Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 139145,
+      "spentMicros": 1223
+    },
+    {
+      "at": "2027-01-02T01:39:31.417443452Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 139963,
+      "spentMicros": 1181
+    },
+    {
+      "at": "2027-01-02T01:39:32.504075960Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 140638,
+      "spentMicros": 1174
+    },
+    {
+      "at": "2027-01-02T01:39:33.702932964Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 141310,
+      "spentMicros": 1271
+    },
+    {
+      "at": "2027-01-02T01:39:34.946151563Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 142033,
+      "spentMicros": 1303
+    },
+    {
+      "at": "2027-01-02T01:39:36.139255117Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 142728,
+      "spentMicros": 920
+    },
+    {
+      "at": "2027-01-02T01:39:36.993165074Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 143065,
+      "spentMicros": 1568
+    },
+    {
+      "at": "2027-01-02T01:39:38.677637701Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 144073,
+      "spentMicros": 1313
+    },
+    {
+      "at": "2027-01-02T01:39:39.762246916Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 144705,
+      "spentMicros": 1202
+    },
+    {
+      "at": "2027-01-02T01:39:40.862486688Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 145365,
+      "spentMicros": 1264
+    },
+    {
+      "at": "2027-01-02T01:39:42.266300694Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 146073,
+      "spentMicros": 1203
+    },
+    {
+      "at": "2027-01-02T01:39:43.417032493Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 146713,
+      "spentMicros": 1155
+    },
+    {
+      "at": "2027-01-02T01:39:44.584005656Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 147288,
+      "spentMicros": 1169
+    },
+    {
+      "at": "2027-01-02T01:39:45.656292454Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 147875,
+      "spentMicros": 2038
+    },
+    {
+      "at": "2027-01-02T01:39:47.698741184Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 148645,
+      "spentMicros": 1402
+    },
+    {
+      "at": "2027-01-02T01:39:48.780227369Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 149208,
+      "spentMicros": 1202
+    },
+    {
+      "at": "2027-01-02T01:39:49.894831595Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 149783,
+      "spentMicros": 1286
+    },
+    {
+      "at": "2027-01-02T01:39:51.084930160Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 150468,
+      "spentMicros": 1355
+    },
+    {
+      "at": "2027-01-02T01:39:52.295972415Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 151165,
+      "spentMicros": 1319
+    },
+    {
+      "at": "2027-01-02T01:39:53.464527814Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 151843,
+      "spentMicros": 1304
+    },
+    {
+      "at": "2027-01-02T01:39:54.661744542Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 152525,
+      "spentMicros": 1331
+    },
+    {
+      "at": "2027-01-02T01:39:55.855778168Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 153195,
+      "spentMicros": 1171
+    },
+    {
+      "at": "2027-01-02T01:39:56.824638434Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 153718,
+      "spentMicros": 1248
+    },
+    {
+      "at": "2027-01-02T01:39:57.940960596Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 154328,
+      "spentMicros": 1311
+    },
+    {
+      "at": "2027-01-02T01:39:59.097549151Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 154963,
+      "spentMicros": 3333
+    },
+    {
+      "at": "2027-01-02T01:40:02.545178867Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-03",
+      "reservedMicros": 158040,
+      "spentMicros": 1344
+    },
+    {
+      "at": "2027-01-02T01:40:03.166874212Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 134965,
+      "spentMicros": 1528
+    },
+    {
+      "at": "2027-01-02T01:40:04.806905174Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 136265,
+      "spentMicros": 1155
+    },
+    {
+      "at": "2027-01-02T01:40:05.878769604Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 136810,
+      "spentMicros": 1029
+    },
+    {
+      "at": "2027-01-02T01:40:06.945074594Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 137315,
+      "spentMicros": 995
+    },
+    {
+      "at": "2027-01-02T01:40:07.942129533Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 137815,
+      "spentMicros": 1199
+    },
+    {
+      "at": "2027-01-02T01:40:09.201729758Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 138563,
+      "spentMicros": 1005
+    },
+    {
+      "at": "2027-01-02T01:40:10.544296873Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 139015,
+      "spentMicros": 1095
+    },
+    {
+      "at": "2027-01-02T01:40:11.969520447Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 139660,
+      "spentMicros": 1163
+    },
+    {
+      "at": "2027-01-02T01:40:13.044212501Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 140325,
+      "spentMicros": 1064
+    },
+    {
+      "at": "2027-01-02T01:40:14.052793249Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 140863,
+      "spentMicros": 1869
+    },
+    {
+      "at": "2027-01-02T01:40:15.993478037Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-04",
+      "reservedMicros": 142373,
+      "spentMicros": 867
+    },
+    {
+      "at": "2027-01-02T01:40:16.720199389Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 135228,
+      "spentMicros": 1896
+    },
+    {
+      "at": "2027-01-02T01:40:18.642826484Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 137153,
+      "spentMicros": 1249
+    },
+    {
+      "at": "2027-01-02T01:40:19.684413603Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 137753,
+      "spentMicros": 1086
+    },
+    {
+      "at": "2027-01-02T01:40:20.787027421Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 138385,
+      "spentMicros": 1110
+    },
+    {
+      "at": "2027-01-02T01:40:21.981262520Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 139020,
+      "spentMicros": 1317
+    },
+    {
+      "at": "2027-01-02T01:40:23.308216164Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 139960,
+      "spentMicros": 1336
+    },
+    {
+      "at": "2027-01-02T01:40:24.749602559Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 140890,
+      "spentMicros": 1344
+    },
+    {
+      "at": "2027-01-02T01:40:26.006602710Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 141798,
+      "spentMicros": 893
+    },
+    {
+      "at": "2027-01-02T01:40:26.774743969Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 142130,
+      "spentMicros": 1036
+    },
+    {
+      "at": "2027-01-02T01:40:27.833158196Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 142728,
+      "spentMicros": 1093
+    },
+    {
+      "at": "2027-01-02T01:40:28.862726761Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 143310,
+      "spentMicros": 1099
+    },
+    {
+      "at": "2027-01-02T01:40:29.990082160Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 143890,
+      "spentMicros": 1325
+    },
+    {
+      "at": "2027-01-02T01:40:31.214409967Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 144755,
+      "spentMicros": 1391
+    },
+    {
+      "at": "2027-01-02T01:40:32.645256846Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 145605,
+      "spentMicros": 1150
+    },
+    {
+      "at": "2027-01-02T01:40:33.681570129Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 146170,
+      "spentMicros": 1133
+    },
+    {
+      "at": "2027-01-02T01:40:34.793641203Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 146820,
+      "spentMicros": 1167
+    },
+    {
+      "at": "2027-01-02T01:40:35.815363232Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 147470,
+      "spentMicros": 1146
+    },
+    {
+      "at": "2027-01-02T01:40:36.815722129Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 148085,
+      "spentMicros": 1150
+    },
+    {
+      "at": "2027-01-02T01:40:37.864093828Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 148703,
+      "spentMicros": 1173
+    },
+    {
+      "at": "2027-01-02T01:40:38.891560849Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 149320,
+      "spentMicros": 1142
+    },
+    {
+      "at": "2027-01-02T01:40:39.877528823Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 149885,
+      "spentMicros": 1163
+    },
+    {
+      "at": "2027-01-02T01:40:40.943493646Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 150528,
+      "spentMicros": 1182
+    },
+    {
+      "at": "2027-01-02T01:40:42.032773769Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 151140,
+      "spentMicros": 1128
+    },
+    {
+      "at": "2027-01-02T01:40:43.076580223Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 151710,
+      "spentMicros": 1224
+    },
+    {
+      "at": "2027-01-02T01:40:44.249426162Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 152348,
+      "spentMicros": 1233
+    },
+    {
+      "at": "2027-01-02T01:40:45.259353139Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 152960,
+      "spentMicros": 1222
+    },
+    {
+      "at": "2027-01-02T01:40:46.417304306Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 153555,
+      "spentMicros": 1226
+    },
+    {
+      "at": "2027-01-02T01:40:47.529397333Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 154148,
+      "spentMicros": 1232
+    },
+    {
+      "at": "2027-01-02T01:40:48.624817571Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 154723,
+      "spentMicros": 1271
+    },
+    {
+      "at": "2027-01-02T01:40:49.702385804Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 155325,
+      "spentMicros": 2312
+    },
+    {
+      "at": "2027-01-02T01:40:52.368956130Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-05",
+      "reservedMicros": 157315,
+      "spentMicros": 1079
+    },
+    {
+      "at": "2027-01-02T01:41:55.057031837Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 135198,
+      "spentMicros": 2031
+    },
+    {
+      "at": "2027-01-02T01:41:59.520148592Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 137068,
+      "spentMicros": 1260
+    },
+    {
+      "at": "2027-01-02T01:42:00.556739582Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 137645,
+      "spentMicros": 1483
+    },
+    {
+      "at": "2027-01-02T01:42:02.139260085Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 138840,
+      "spentMicros": 1162
+    },
+    {
+      "at": "2027-01-02T01:42:03.199541788Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 139435,
+      "spentMicros": 1040
+    },
+    {
+      "at": "2027-01-02T01:42:04.267906315Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 140018,
+      "spentMicros": 1296
+    },
+    {
+      "at": "2027-01-02T01:42:05.525797551Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 140915,
+      "spentMicros": 1132
+    },
+    {
+      "at": "2027-01-02T01:42:06.566263820Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 141473,
+      "spentMicros": 1053
+    },
+    {
+      "at": "2027-01-02T01:42:07.563328120Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 141973,
+      "spentMicros": 1019
+    },
+    {
+      "at": "2027-01-02T01:42:08.597587836Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 142438,
+      "spentMicros": 1272
+    },
+    {
+      "at": "2027-01-02T01:42:09.854377173Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 143300,
+      "spentMicros": 1533
+    },
+    {
+      "at": "2027-01-02T01:42:11.361082489Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 143940,
+      "spentMicros": 1204
+    },
+    {
+      "at": "2027-01-02T01:42:12.440477971Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 144493,
+      "spentMicros": 1056
+    },
+    {
+      "at": "2027-01-02T01:42:13.477203745Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 144983,
+      "spentMicros": 1053
+    },
+    {
+      "at": "2027-01-02T01:42:14.533610212Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 145445,
+      "spentMicros": 1076
+    },
+    {
+      "at": "2027-01-02T01:42:15.567951815Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 145943,
+      "spentMicros": 2214
+    },
+    {
+      "at": "2027-01-02T01:42:17.785964775Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-06",
+      "reservedMicros": 147968,
+      "spentMicros": 995
+    },
+    {
+      "at": "2027-01-02T01:42:18.599462061Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 135475,
+      "spentMicros": 2068
+    },
+    {
+      "at": "2027-01-02T01:42:20.632864680Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 137345,
+      "spentMicros": 1257
+    },
+    {
+      "at": "2027-01-02T01:42:21.686844233Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 137925,
+      "spentMicros": 1045
+    },
+    {
+      "at": "2027-01-02T01:42:22.740223423Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 138523,
+      "spentMicros": 1034
+    },
+    {
+      "at": "2027-01-02T01:42:23.844103762Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 139075,
+      "spentMicros": 1012
+    },
+    {
+      "at": "2027-01-02T01:42:24.967555793Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 139598,
+      "spentMicros": 1238
+    },
+    {
+      "at": "2027-01-02T01:42:26.204544129Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 140403,
+      "spentMicros": 1317
+    },
+    {
+      "at": "2027-01-02T01:42:27.523121018Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 141218,
+      "spentMicros": 1320
+    },
+    {
+      "at": "2027-01-02T01:42:28.730566946Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 142050,
+      "spentMicros": 1515
+    },
+    {
+      "at": "2027-01-02T01:42:30.140385511Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 143068,
+      "spentMicros": 1351
+    },
+    {
+      "at": "2027-01-02T01:42:31.362943965Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 143830,
+      "spentMicros": 1346
+    },
+    {
+      "at": "2027-01-02T01:42:32.643856343Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 144690,
+      "spentMicros": 1224
+    },
+    {
+      "at": "2027-01-02T01:42:33.827244953Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 145328,
+      "spentMicros": 1177
+    },
+    {
+      "at": "2027-01-02T01:42:34.874505930Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 145928,
+      "spentMicros": 1156
+    },
+    {
+      "at": "2027-01-02T01:42:35.935725264Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 146505,
+      "spentMicros": 2493
+    },
+    {
+      "at": "2027-01-02T01:42:38.535045724Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-07",
+      "reservedMicros": 148290,
+      "spentMicros": 1059
+    },
+    {
+      "at": "2027-01-02T01:42:39.156816789Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 135310,
+      "spentMicros": 2316
+    },
+    {
+      "at": "2027-01-02T01:42:41.648855708Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 137505,
+      "spentMicros": 1366
+    },
+    {
+      "at": "2027-01-02T01:42:42.734733952Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 138140,
+      "spentMicros": 1087
+    },
+    {
+      "at": "2027-01-02T01:42:43.811272557Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 138768,
+      "spentMicros": 1103
+    },
+    {
+      "at": "2027-01-02T01:42:44.927679063Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 139385,
+      "spentMicros": 1070
+    },
+    {
+      "at": "2027-01-02T01:42:46.051151250Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 139970,
+      "spentMicros": 1351
+    },
+    {
+      "at": "2027-01-02T01:42:47.429205570Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 140890,
+      "spentMicros": 1205
+    },
+    {
+      "at": "2027-01-02T01:42:48.542314669Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 141518,
+      "spentMicros": 1159
+    },
+    {
+      "at": "2027-01-02T01:42:49.604663451Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 142120,
+      "spentMicros": 1083
+    },
+    {
+      "at": "2027-01-02T01:42:50.567220713Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 142648,
+      "spentMicros": 1235
+    },
+    {
+      "at": "2027-01-02T01:42:51.771687116Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 143383,
+      "spentMicros": 1239
+    },
+    {
+      "at": "2027-01-02T01:42:53.127637715Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 144068,
+      "spentMicros": 1214
+    },
+    {
+      "at": "2027-01-02T01:42:54.247910502Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 144708,
+      "spentMicros": 1238
+    },
+    {
+      "at": "2027-01-02T01:42:55.423418646Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 145340,
+      "spentMicros": 930
+    },
+    {
+      "at": "2027-01-02T01:42:56.223296129Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 145673,
+      "spentMicros": 1535
+    },
+    {
+      "at": "2027-01-02T01:42:57.864419354Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 146593,
+      "spentMicros": 1304
+    },
+    {
+      "at": "2027-01-02T01:42:58.970092538Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 147190,
+      "spentMicros": 1213
+    },
+    {
+      "at": "2027-01-02T01:43:00.326628975Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 147830,
+      "spentMicros": 1247
+    },
+    {
+      "at": "2027-01-02T01:43:01.441482966Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 148473,
+      "spentMicros": 1179
+    },
+    {
+      "at": "2027-01-02T01:43:02.567529821Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 149038,
+      "spentMicros": 1181
+    },
+    {
+      "at": "2027-01-02T01:43:03.634397852Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 149628,
+      "spentMicros": 1197
+    },
+    {
+      "at": "2027-01-02T01:43:04.694263477Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 150200,
+      "spentMicros": 1313
+    },
+    {
+      "at": "2027-01-02T01:43:05.925877467Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 150920,
+      "spentMicros": 1369
+    },
+    {
+      "at": "2027-01-02T01:43:07.465571765Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 151618,
+      "spentMicros": 1359
+    },
+    {
+      "at": "2027-01-02T01:43:08.715485988Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 152313,
+      "spentMicros": 1302
+    },
+    {
+      "at": "2027-01-02T01:43:09.841394978Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 152953,
+      "spentMicros": 1357
+    },
+    {
+      "at": "2027-01-02T01:43:11.167791275Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 153640,
+      "spentMicros": 1266
+    },
+    {
+      "at": "2027-01-02T01:43:12.280921058Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 154208,
+      "spentMicros": 1651
+    },
+    {
+      "at": "2027-01-02T01:43:13.941435699Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 154918,
+      "spentMicros": 1405
+    },
+    {
+      "at": "2027-01-02T01:43:15.089884255Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 155548,
+      "spentMicros": 3146
+    },
+    {
+      "at": "2027-01-02T01:43:18.322161811Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-08",
+      "reservedMicros": 158368,
+      "spentMicros": 1300
+    },
+    {
+      "at": "2027-01-02T01:43:19.013059806Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 135118,
+      "spentMicros": 1781
+    },
+    {
+      "at": "2027-01-02T01:43:20.965595327Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 136810,
+      "spentMicros": 1154
+    },
+    {
+      "at": "2027-01-02T01:43:22.012420772Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 137335,
+      "spentMicros": 1127
+    },
+    {
+      "at": "2027-01-02T01:43:23.268872798Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 138008,
+      "spentMicros": 1133
+    },
+    {
+      "at": "2027-01-02T01:43:24.343691592Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 138628,
+      "spentMicros": 1097
+    },
+    {
+      "at": "2027-01-02T01:43:25.414133466Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 139205,
+      "spentMicros": 1412
+    },
+    {
+      "at": "2027-01-02T01:43:26.885384274Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 140155,
+      "spentMicros": 1253
+    },
+    {
+      "at": "2027-01-02T01:43:28.060347383Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 140888,
+      "spentMicros": 1153
+    },
+    {
+      "at": "2027-01-02T01:43:29.198923149Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 141533,
+      "spentMicros": 1095
+    },
+    {
+      "at": "2027-01-02T01:43:30.174776609Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 142135,
+      "spentMicros": 1104
+    },
+    {
+      "at": "2027-01-02T01:43:31.234525054Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 142758,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:43:32.562967250Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 143398,
+      "spentMicros": 2422
+    },
+    {
+      "at": "2027-01-02T01:43:35.155291871Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-09",
+      "reservedMicros": 145728,
+      "spentMicros": 1018
+    },
+    {
+      "at": "2027-01-02T01:43:35.720767719Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 135003,
+      "spentMicros": 1806
+    },
+    {
+      "at": "2027-01-02T01:43:37.579888222Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 136543,
+      "spentMicros": 1191
+    },
+    {
+      "at": "2027-01-02T01:43:38.642084442Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 137070,
+      "spentMicros": 1105
+    },
+    {
+      "at": "2027-01-02T01:43:39.760078811Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 137713,
+      "spentMicros": 1096
+    },
+    {
+      "at": "2027-01-02T01:43:40.832570700Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 138303,
+      "spentMicros": 1070
+    },
+    {
+      "at": "2027-01-02T01:43:41.954227029Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 138880,
+      "spentMicros": 1326
+    },
+    {
+      "at": "2027-01-02T01:43:43.274955010Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 139755,
+      "spentMicros": 1213
+    },
+    {
+      "at": "2027-01-02T01:43:44.487349591Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 140390,
+      "spentMicros": 1297
+    },
+    {
+      "at": "2027-01-02T01:43:45.762606056Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 141170,
+      "spentMicros": 1131
+    },
+    {
+      "at": "2027-01-02T01:43:46.878598183Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 141703,
+      "spentMicros": 1084
+    },
+    {
+      "at": "2027-01-02T01:43:47.906680365Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 142228,
+      "spentMicros": 1058
+    },
+    {
+      "at": "2027-01-02T01:43:48.941511676Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 142748,
+      "spentMicros": 1084
+    },
+    {
+      "at": "2027-01-02T01:43:49.959882073Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 143290,
+      "spentMicros": 1155
+    },
+    {
+      "at": "2027-01-02T01:43:51.028373742Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 143908,
+      "spentMicros": 1199
+    },
+    {
+      "at": "2027-01-02T01:43:52.207670447Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 144548,
+      "spentMicros": 1138
+    },
+    {
+      "at": "2027-01-02T01:43:53.323553423Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 145113,
+      "spentMicros": 1122
+    },
+    {
+      "at": "2027-01-02T01:43:54.341869399Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 145660,
+      "spentMicros": 1186
+    },
+    {
+      "at": "2027-01-02T01:43:55.397802913Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 146283,
+      "spentMicros": 1205
+    },
+    {
+      "at": "2027-01-02T01:43:56.555947153Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 146890,
+      "spentMicros": 2559
+    },
+    {
+      "at": "2027-01-02T01:43:59.096782276Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-10",
+      "reservedMicros": 149123,
+      "spentMicros": 1085
+    },
+    {
+      "at": "2027-01-02T01:43:59.784340602Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 136478,
+      "spentMicros": 1836
+    },
+    {
+      "at": "2027-01-02T01:44:01.418721039Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 137768,
+      "spentMicros": 1203
+    },
+    {
+      "at": "2027-01-02T01:44:02.454600365Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 138388,
+      "spentMicros": 1162
+    },
+    {
+      "at": "2027-01-02T01:44:03.700372523Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 139095,
+      "spentMicros": 1153
+    },
+    {
+      "at": "2027-01-02T01:44:04.837350266Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 139758,
+      "spentMicros": 1141
+    },
+    {
+      "at": "2027-01-02T01:44:05.940833107Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 140428,
+      "spentMicros": 1270
+    },
+    {
+      "at": "2027-01-02T01:44:07.291048440Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 141225,
+      "spentMicros": 1304
+    },
+    {
+      "at": "2027-01-02T01:44:08.500804666Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 142000,
+      "spentMicros": 1242
+    },
+    {
+      "at": "2027-01-02T01:44:09.703737013Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 142765,
+      "spentMicros": 1233
+    },
+    {
+      "at": "2027-01-02T01:44:10.883607017Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 143495,
+      "spentMicros": 1128
+    },
+    {
+      "at": "2027-01-02T01:44:11.934686470Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 144093,
+      "spentMicros": 1382
+    },
+    {
+      "at": "2027-01-02T01:44:13.371730350Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 145063,
+      "spentMicros": 1214
+    },
+    {
+      "at": "2027-01-02T01:44:14.531610144Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 145735,
+      "spentMicros": 1163
+    },
+    {
+      "at": "2027-01-02T01:44:15.656791302Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 146375,
+      "spentMicros": 1147
+    },
+    {
+      "at": "2027-01-02T01:44:16.775870690Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 147008,
+      "spentMicros": 1363
+    },
+    {
+      "at": "2027-01-02T01:44:18.070331285Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 147658,
+      "spentMicros": 1219
+    },
+    {
+      "at": "2027-01-02T01:44:19.171622085Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 148278,
+      "spentMicros": 2925
+    },
+    {
+      "at": "2027-01-02T01:44:22.155830722Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-11",
+      "reservedMicros": 151088,
+      "spentMicros": 1182
+    },
+    {
+      "at": "2027-01-02T01:44:22.817145695Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 134688,
+      "spentMicros": 1153
+    },
+    {
+      "at": "2027-01-02T01:44:24.119884001Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 135545,
+      "spentMicros": 985
+    },
+    {
+      "at": "2027-01-02T01:44:25.372896423Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 136003,
+      "spentMicros": 981
+    },
+    {
+      "at": "2027-01-02T01:44:26.447039167Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 136548,
+      "spentMicros": 1031
+    },
+    {
+      "at": "2027-01-02T01:44:27.505259082Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 137120,
+      "spentMicros": 982
+    },
+    {
+      "at": "2027-01-02T01:44:28.466942364Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 137618,
+      "spentMicros": 1418
+    },
+    {
+      "at": "2027-01-02T01:44:29.979343626Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 138365,
+      "spentMicros": 1091
+    },
+    {
+      "at": "2027-01-02T01:44:30.996181413Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 138848,
+      "spentMicros": 1091
+    },
+    {
+      "at": "2027-01-02T01:44:32.136004680Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 139453,
+      "spentMicros": 979
+    },
+    {
+      "at": "2027-01-02T01:44:33.213305682Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 139890,
+      "spentMicros": 976
+    },
+    {
+      "at": "2027-01-02T01:44:34.191214287Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 140348,
+      "spentMicros": 1004
+    },
+    {
+      "at": "2027-01-02T01:44:35.195339130Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 140828,
+      "spentMicros": 1942
+    },
+    {
+      "at": "2027-01-02T01:44:37.279634707Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-12",
+      "reservedMicros": 142493,
+      "spentMicros": 892
+    },
+    {
+      "at": "2027-01-02T01:44:37.925606270Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-13",
+      "reservedMicros": 137650,
+      "spentMicros": 2218
+    },
+    {
+      "at": "2027-01-02T01:44:39.408753713Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-13",
+      "reservedMicros": 138810,
+      "spentMicros": 1438
+    },
+    {
+      "at": "2027-01-02T01:44:40.717267292Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-13",
+      "reservedMicros": 139753,
+      "spentMicros": 1146
+    },
+    {
+      "at": "2027-01-02T01:44:41.788695589Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-13",
+      "reservedMicros": 140315,
+      "spentMicros": 1763
+    },
+    {
+      "at": "2027-01-02T01:44:43.508595571Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-13",
+      "reservedMicros": 141705,
+      "spentMicros": 834
+    },
+    {
+      "at": "2027-01-02T01:44:44.225824526Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 135128,
+      "spentMicros": 1791
+    },
+    {
+      "at": "2027-01-02T01:44:46.058390219Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 136833,
+      "spentMicros": 1146
+    },
+    {
+      "at": "2027-01-02T01:44:47.043811049Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 137318,
+      "spentMicros": 1015
+    },
+    {
+      "at": "2027-01-02T01:44:48.078803323Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 137905,
+      "spentMicros": 1005
+    },
+    {
+      "at": "2027-01-02T01:44:49.096294992Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 138430,
+      "spentMicros": 981
+    },
+    {
+      "at": "2027-01-02T01:44:50.078144345Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 138938,
+      "spentMicros": 1227
+    },
+    {
+      "at": "2027-01-02T01:44:51.380791047Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 139758,
+      "spentMicros": 1380
+    },
+    {
+      "at": "2027-01-02T01:44:52.831212082Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 140720,
+      "spentMicros": 1351
+    },
+    {
+      "at": "2027-01-02T01:44:54.193816420Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 141625,
+      "spentMicros": 1345
+    },
+    {
+      "at": "2027-01-02T01:44:55.487273962Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 142520,
+      "spentMicros": 1180
+    },
+    {
+      "at": "2027-01-02T01:44:56.608253298Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 143170,
+      "spentMicros": 1139
+    },
+    {
+      "at": "2027-01-02T01:44:57.669533647Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 143798,
+      "spentMicros": 883
+    },
+    {
+      "at": "2027-01-02T01:44:58.450108701Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 144143,
+      "spentMicros": 822
+    },
+    {
+      "at": "2027-01-02T01:44:59.230251658Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 144455,
+      "spentMicros": 1931
+    },
+    {
+      "at": "2027-01-02T01:45:01.244589751Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 145660,
+      "spentMicros": 1342
+    },
+    {
+      "at": "2027-01-02T01:45:02.384100348Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 146250,
+      "spentMicros": 1128
+    },
+    {
+      "at": "2027-01-02T01:45:03.473358896Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 146823,
+      "spentMicros": 1169
+    },
+    {
+      "at": "2027-01-02T01:45:04.608111454Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 147450,
+      "spentMicros": 1162
+    },
+    {
+      "at": "2027-01-02T01:45:05.724791856Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 148035,
+      "spentMicros": 1216
+    },
+    {
+      "at": "2027-01-02T01:45:06.890715234Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 148675,
+      "spentMicros": 1153
+    },
+    {
+      "at": "2027-01-02T01:45:07.903812244Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 149218,
+      "spentMicros": 1194
+    },
+    {
+      "at": "2027-01-02T01:45:09.000739697Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 149835,
+      "spentMicros": 1210
+    },
+    {
+      "at": "2027-01-02T01:45:10.136977859Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 150423,
+      "spentMicros": 2494
+    },
+    {
+      "at": "2027-01-02T01:45:12.646433967Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "D-14",
+      "reservedMicros": 152798,
+      "spentMicros": 1093
+    },
+    {
+      "at": "2027-01-02T01:46:09.576872089Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-01",
+      "reservedMicros": 114330,
+      "spentMicros": 6299
+    },
+    {
+      "at": "2027-01-02T01:46:12.289637908Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-01",
+      "reservedMicros": 115543,
+      "spentMicros": 1411
+    },
+    {
+      "at": "2027-01-02T01:46:13.834037388Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-01",
+      "reservedMicros": 116640,
+      "spentMicros": 1234
+    },
+    {
+      "at": "2027-01-02T01:46:15.368479782Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-01",
+      "reservedMicros": 117488,
+      "spentMicros": 1917
+    },
+    {
+      "at": "2027-01-02T01:46:17.631276791Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-01",
+      "reservedMicros": 119215,
+      "spentMicros": 718
+    },
+    {
+      "at": "2027-01-02T01:46:18.372187410Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-02",
+      "reservedMicros": 114290,
+      "spentMicros": 605
+    },
+    {
+      "at": "2027-01-02T01:46:19.154832626Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-02",
+      "reservedMicros": 115503,
+      "spentMicros": 1270
+    },
+    {
+      "at": "2027-01-02T01:46:20.473533001Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-02",
+      "reservedMicros": 116440,
+      "spentMicros": 1128
+    },
+    {
+      "at": "2027-01-02T01:46:21.736146426Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-02",
+      "reservedMicros": 117233,
+      "spentMicros": 1867
+    },
+    {
+      "at": "2027-01-02T01:46:23.829187305Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-02",
+      "reservedMicros": 118875,
+      "spentMicros": 708
+    },
+    {
+      "at": "2027-01-02T01:46:24.487289142Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 114305,
+      "spentMicros": 1048
+    },
+    {
+      "at": "2027-01-02T01:46:25.770346240Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 115218,
+      "spentMicros": 642
+    },
+    {
+      "at": "2027-01-02T01:46:26.510082852Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 116430,
+      "spentMicros": 868
+    },
+    {
+      "at": "2027-01-02T01:46:27.373917389Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 117068,
+      "spentMicros": 1102
+    },
+    {
+      "at": "2027-01-02T01:46:28.672172142Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 117880,
+      "spentMicros": 1672
+    },
+    {
+      "at": "2027-01-02T01:46:30.554213485Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-03",
+      "reservedMicros": 119365,
+      "spentMicros": 665
+    },
+    {
+      "at": "2027-01-02T01:46:31.195055093Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-04",
+      "reservedMicros": 114283,
+      "spentMicros": 610
+    },
+    {
+      "at": "2027-01-02T01:46:31.939387776Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-04",
+      "reservedMicros": 115388,
+      "spentMicros": 1252
+    },
+    {
+      "at": "2027-01-02T01:46:33.278728360Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-04",
+      "reservedMicros": 116315,
+      "spentMicros": 1150
+    },
+    {
+      "at": "2027-01-02T01:46:34.601262404Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-04",
+      "reservedMicros": 117108,
+      "spentMicros": 1491
+    },
+    {
+      "at": "2027-01-02T01:46:36.263295406Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-04",
+      "reservedMicros": 118295,
+      "spentMicros": 612
+    },
+    {
+      "at": "2027-01-02T01:46:36.887339478Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 114235,
+      "spentMicros": 598
+    },
+    {
+      "at": "2027-01-02T01:46:37.669247411Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 115340,
+      "spentMicros": 832
+    },
+    {
+      "at": "2027-01-02T01:46:38.620238829Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 115978,
+      "spentMicros": 1052
+    },
+    {
+      "at": "2027-01-02T01:46:39.921803781Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 116795,
+      "spentMicros": 1065
+    },
+    {
+      "at": "2027-01-02T01:46:41.159093240Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 117518,
+      "spentMicros": 1490
+    },
+    {
+      "at": "2027-01-02T01:46:42.867109521Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-05",
+      "reservedMicros": 118710,
+      "spentMicros": 620
+    },
+    {
+      "at": "2027-01-02T01:46:43.497888088Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-06",
+      "reservedMicros": 114328,
+      "spentMicros": 610
+    },
+    {
+      "at": "2027-01-02T01:46:44.326400957Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-06",
+      "reservedMicros": 115540,
+      "spentMicros": 1240
+    },
+    {
+      "at": "2027-01-02T01:46:45.667257160Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-06",
+      "reservedMicros": 116510,
+      "spentMicros": 1111
+    },
+    {
+      "at": "2027-01-02T01:46:46.890306191Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-06",
+      "reservedMicros": 117328,
+      "spentMicros": 2004
+    },
+    {
+      "at": "2027-01-02T01:46:49.258479386Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-06",
+      "reservedMicros": 119225,
+      "spentMicros": 742
+    },
+    {
+      "at": "2027-01-02T01:46:49.965361980Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-07",
+      "reservedMicros": 114263,
+      "spentMicros": 690
+    },
+    {
+      "at": "2027-01-02T01:46:50.800771620Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-07",
+      "reservedMicros": 115073,
+      "spentMicros": 980
+    },
+    {
+      "at": "2027-01-02T01:46:52.006926672Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-07",
+      "reservedMicros": 115790,
+      "spentMicros": 989
+    },
+    {
+      "at": "2027-01-02T01:46:53.199862209Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-07",
+      "reservedMicros": 116503,
+      "spentMicros": 1508
+    },
+    {
+      "at": "2027-01-02T01:46:54.975896305Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-07",
+      "reservedMicros": 117968,
+      "spentMicros": 618
+    },
+    {
+      "at": "2027-01-02T01:46:55.691967558Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-08",
+      "reservedMicros": 114305,
+      "spentMicros": 965
+    },
+    {
+      "at": "2027-01-02T01:46:56.866587621Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-08",
+      "reservedMicros": 115133,
+      "spentMicros": 622
+    },
+    {
+      "at": "2027-01-02T01:46:57.732998911Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-08",
+      "reservedMicros": 116345,
+      "spentMicros": 1227
+    },
+    {
+      "at": "2027-01-02T01:46:58.975845691Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-08",
+      "reservedMicros": 117150,
+      "spentMicros": 1641
+    },
+    {
+      "at": "2027-01-02T01:47:00.811469438Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "E-08",
+      "reservedMicros": 118635,
+      "spentMicros": 651
+    },
+    {
+      "at": "2027-01-02T01:47:01.480667749Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/a",
+      "reservedMicros": 102003,
+      "spentMicros": 4246
+    },
+    {
+      "at": "2027-01-02T01:47:02.519644275Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/a",
+      "reservedMicros": 102753,
+      "spentMicros": 1250
+    },
+    {
+      "at": "2027-01-02T01:47:04.099111950Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/a",
+      "reservedMicros": 104083,
+      "spentMicros": 472
+    },
+    {
+      "at": "2027-01-02T01:47:04.811450432Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/b",
+      "reservedMicros": 101773,
+      "spentMicros": 956
+    },
+    {
+      "at": "2027-01-02T01:47:06.038832020Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/b",
+      "reservedMicros": 102558,
+      "spentMicros": 703
+    },
+    {
+      "at": "2027-01-02T01:47:06.875601547Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/b",
+      "reservedMicros": 103040,
+      "spentMicros": 1081
+    },
+    {
+      "at": "2027-01-02T01:47:08.384547613Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/b",
+      "reservedMicros": 104068,
+      "spentMicros": 443
+    },
+    {
+      "at": "2027-01-02T01:47:08.915695069Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/c",
+      "reservedMicros": 102105,
+      "spentMicros": 1004
+    },
+    {
+      "at": "2027-01-02T01:47:09.980161640Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/c",
+      "reservedMicros": 102890,
+      "spentMicros": 1176
+    },
+    {
+      "at": "2027-01-02T01:47:11.468198883Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "F-01/c",
+      "reservedMicros": 104048,
+      "spentMicros": 454
+    },
+    {
+      "at": "2027-01-02T01:47:12.129568307Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 115040,
+      "spentMicros": 1130
+    },
+    {
+      "at": "2027-01-02T01:47:13.309068394Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 117048,
+      "spentMicros": 1378
+    },
+    {
+      "at": "2027-01-02T01:47:14.543306589Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 117758,
+      "spentMicros": 979
+    },
+    {
+      "at": "2027-01-02T01:47:15.672601230Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 118493,
+      "spentMicros": 2441
+    },
+    {
+      "at": "2027-01-02T01:47:18.519559984Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 120538,
+      "spentMicros": 1958
+    },
+    {
+      "at": "2027-01-02T01:47:20.281415775Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-01",
+      "reservedMicros": 122085,
+      "spentMicros": 680
+    },
+    {
+      "at": "2027-01-02T01:47:20.924632626Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-02",
+      "reservedMicros": 114245,
+      "spentMicros": 593
+    },
+    {
+      "at": "2027-01-02T01:47:21.809282338Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-02",
+      "reservedMicros": 115458,
+      "spentMicros": 1199
+    },
+    {
+      "at": "2027-01-02T01:47:23.074500347Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-02",
+      "reservedMicros": 116348,
+      "spentMicros": 920
+    },
+    {
+      "at": "2027-01-02T01:47:24.156509939Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-02",
+      "reservedMicros": 117020,
+      "spentMicros": 2276
+    },
+    {
+      "at": "2027-01-02T01:47:26.776663841Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-02",
+      "reservedMicros": 119060,
+      "spentMicros": 819
+    },
+    {
+      "at": "2027-01-02T01:47:27.407254295Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-03",
+      "reservedMicros": 115050,
+      "spentMicros": 1127
+    },
+    {
+      "at": "2027-01-02T01:47:28.667043386Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-03",
+      "reservedMicros": 117058,
+      "spentMicros": 1318
+    },
+    {
+      "at": "2027-01-02T01:47:29.702349384Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-03",
+      "reservedMicros": 117748,
+      "spentMicros": 974
+    },
+    {
+      "at": "2027-01-02T01:47:30.841254767Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "N-03",
+      "reservedMicros": 118513,
+      "spentMicros": 1113
+    },
+    {
+      "at": "2027-01-02T01:47:32.149226810Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-01",
+      "reservedMicros": 110980,
+      "spentMicros": 5994
+    },
+    {
+      "at": "2027-01-02T01:47:33.190844093Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-01",
+      "reservedMicros": 111700,
+      "spentMicros": 812
+    },
+    {
+      "at": "2027-01-02T01:47:34.147453528Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-01",
+      "reservedMicros": 112198,
+      "spentMicros": 1207
+    },
+    {
+      "at": "2027-01-02T01:47:35.599237163Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-01",
+      "reservedMicros": 113275,
+      "spentMicros": 525
+    },
+    {
+      "at": "2027-01-02T01:47:36.175069205Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-02",
+      "reservedMicros": 110970,
+      "spentMicros": 868
+    },
+    {
+      "at": "2027-01-02T01:47:37.235112735Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-02",
+      "reservedMicros": 111618,
+      "spentMicros": 794
+    },
+    {
+      "at": "2027-01-02T01:47:38.112959663Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-02",
+      "reservedMicros": 112095,
+      "spentMicros": 1004
+    },
+    {
+      "at": "2027-01-02T01:47:39.233789170Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-02",
+      "reservedMicros": 112875,
+      "spentMicros": 474
+    },
+    {
+      "at": "2027-01-02T01:47:39.840271182Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-03",
+      "reservedMicros": 110968,
+      "spentMicros": 883
+    },
+    {
+      "at": "2027-01-02T01:47:40.805315068Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-03",
+      "reservedMicros": 111665,
+      "spentMicros": 857
+    },
+    {
+      "at": "2027-01-02T01:47:41.781237140Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-03",
+      "reservedMicros": 112268,
+      "spentMicros": 617
+    },
+    {
+      "at": "2027-01-02T01:47:42.587960019Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-04",
+      "reservedMicros": 111000,
+      "spentMicros": 936
+    },
+    {
+      "at": "2027-01-02T01:47:43.729363320Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-04",
+      "reservedMicros": 111843,
+      "spentMicros": 932
+    },
+    {
+      "at": "2027-01-02T01:47:44.798946955Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-04",
+      "reservedMicros": 112560,
+      "spentMicros": 442
+    },
+    {
+      "at": "2027-01-02T01:47:45.353075252Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-05",
+      "reservedMicros": 111138,
+      "spentMicros": 1216
+    },
+    {
+      "at": "2027-01-02T01:47:46.702173357Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-05",
+      "reservedMicros": 112148,
+      "spentMicros": 879
+    },
+    {
+      "at": "2027-01-02T01:47:47.722762586Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-05",
+      "reservedMicros": 112638,
+      "spentMicros": 1371
+    },
+    {
+      "at": "2027-01-02T01:47:49.244996671Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "P-05",
+      "reservedMicros": 113888,
+      "spentMicros": 570
+    },
+    {
+      "at": "2027-01-02T01:47:50.071577544Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 115240,
+      "spentMicros": 1185
+    },
+    {
+      "at": "2027-01-02T01:47:51.295624680Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 117248,
+      "spentMicros": 1410
+    },
+    {
+      "at": "2027-01-02T01:47:52.520633240Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 117965,
+      "spentMicros": 1089
+    },
+    {
+      "at": "2027-01-02T01:47:53.737126200Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 118683,
+      "spentMicros": 1664
+    },
+    {
+      "at": "2027-01-02T01:47:55.578384732Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 120073,
+      "spentMicros": 2109
+    },
+    {
+      "at": "2027-01-02T01:47:57.933144861Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-01",
+      "reservedMicros": 121755,
+      "spentMicros": 763
+    },
+    {
+      "at": "2027-01-02T01:47:58.556236264Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 115038,
+      "spentMicros": 1135
+    },
+    {
+      "at": "2027-01-02T01:47:59.786309520Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 117045,
+      "spentMicros": 1508
+    },
+    {
+      "at": "2027-01-02T01:48:01.126253286Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 117888,
+      "spentMicros": 1112
+    },
+    {
+      "at": "2027-01-02T01:48:02.446935989Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 118603,
+      "spentMicros": 1783
+    },
+    {
+      "at": "2027-01-02T01:48:04.414297749Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 120178,
+      "spentMicros": 2158
+    },
+    {
+      "at": "2027-01-02T01:48:06.651069035Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-02",
+      "reservedMicros": 121773,
+      "spentMicros": 768
+    },
+    {
+      "at": "2027-01-02T01:48:07.326514922Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 115038,
+      "spentMicros": 1135
+    },
+    {
+      "at": "2027-01-02T01:48:08.487590812Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 117178,
+      "spentMicros": 1435
+    },
+    {
+      "at": "2027-01-02T01:48:09.592566229Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 117890,
+      "spentMicros": 1086
+    },
+    {
+      "at": "2027-01-02T01:48:10.844100351Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 118605,
+      "spentMicros": 1823
+    },
+    {
+      "at": "2027-01-02T01:48:13.147172775Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 120248,
+      "spentMicros": 2329
+    },
+    {
+      "at": "2027-01-02T01:48:15.507989950Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "X-03",
+      "reservedMicros": 121663,
+      "spentMicros": 809
+    },
+    {
+      "at": "2027-01-02T01:49:18.608288815Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 115020,
+      "spentMicros": 1122
+    },
+    {
+      "at": "2027-01-02T01:49:22.149682824Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 117028,
+      "spentMicros": 2517
+    },
+    {
+      "at": "2027-01-02T01:49:24.801559842Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 118118,
+      "spentMicros": 1314
+    },
+    {
+      "at": "2027-01-02T01:49:26.101346580Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 118800,
+      "spentMicros": 2030
+    },
+    {
+      "at": "2027-01-02T01:49:28.304699800Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 120655,
+      "spentMicros": 2280
+    },
+    {
+      "at": "2027-01-02T01:49:30.526895352Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-01",
+      "reservedMicros": 122448,
+      "spentMicros": 792
+    },
+    {
+      "at": "2027-01-02T01:49:31.322628683Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-02",
+      "reservedMicros": 114225,
+      "spentMicros": 593
+    },
+    {
+      "at": "2027-01-02T01:49:32.118188007Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-02",
+      "reservedMicros": 115438,
+      "spentMicros": 1179
+    },
+    {
+      "at": "2027-01-02T01:49:33.296093374Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-02",
+      "reservedMicros": 116275,
+      "spentMicros": 975
+    },
+    {
+      "at": "2027-01-02T01:49:34.397306797Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-02",
+      "reservedMicros": 116995,
+      "spentMicros": 741
+    },
+    {
+      "at": "2027-01-02T01:49:35.267132229Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-03",
+      "reservedMicros": 115033,
+      "spentMicros": 1122
+    },
+    {
+      "at": "2027-01-02T01:49:36.546157173Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-03",
+      "reservedMicros": 117040,
+      "spentMicros": 1407
+    },
+    {
+      "at": "2027-01-02T01:49:37.677009031Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-03",
+      "reservedMicros": 117850,
+      "spentMicros": 1076
+    },
+    {
+      "at": "2027-01-02T01:49:39.009539261Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "A-03",
+      "reservedMicros": 118683,
+      "spentMicros": 864
+    },
+    {
+      "at": "2027-01-02T01:49:40.036077626Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 115050,
+      "spentMicros": 1172
+    },
+    {
+      "at": "2027-01-02T01:49:41.481735867Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 115775,
+      "spentMicros": 1013
+    },
+    {
+      "at": "2027-01-02T01:49:42.598379125Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 117783,
+      "spentMicros": 1586
+    },
+    {
+      "at": "2027-01-02T01:49:43.871928465Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 118553,
+      "spentMicros": 2147
+    },
+    {
+      "at": "2027-01-02T01:49:46.281218119Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 120450,
+      "spentMicros": 2624
+    },
+    {
+      "at": "2027-01-02T01:49:48.905843667Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-02",
+      "reservedMicros": 122280,
+      "spentMicros": 867
+    },
+    {
+      "at": "2027-01-02T01:49:49.565477093Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 115068,
+      "spentMicros": 1135
+    },
+    {
+      "at": "2027-01-02T01:49:50.684380818Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 117075,
+      "spentMicros": 1728
+    },
+    {
+      "at": "2027-01-02T01:49:52.150876343Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 117935,
+      "spentMicros": 1167
+    },
+    {
+      "at": "2027-01-02T01:49:53.350608146Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 118733,
+      "spentMicros": 1112
+    },
+    {
+      "at": "2027-01-02T01:49:54.579787222Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 119470,
+      "spentMicros": 2091
+    },
+    {
+      "at": "2027-01-02T01:49:56.897986562Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 121388,
+      "spentMicros": 2344
+    },
+    {
+      "at": "2027-01-02T01:49:59.178391168Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-03",
+      "reservedMicros": 123243,
+      "spentMicros": 806
+    },
+    {
+      "at": "2027-01-02T01:49:59.802349709Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 115053,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:50:01.224923723Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 117060,
+      "spentMicros": 1458
+    },
+    {
+      "at": "2027-01-02T01:50:02.512429648Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 117808,
+      "spentMicros": 1160
+    },
+    {
+      "at": "2027-01-02T01:50:03.777085136Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 118563,
+      "spentMicros": 2027
+    },
+    {
+      "at": "2027-01-02T01:50:05.959935693Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 120398,
+      "spentMicros": 2196
+    },
+    {
+      "at": "2027-01-02T01:50:08.193197886Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-04",
+      "reservedMicros": 122113,
+      "spentMicros": 765
+    },
+    {
+      "at": "2027-01-02T01:50:08.878496858Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 115040,
+      "spentMicros": 1127
+    },
+    {
+      "at": "2027-01-02T01:50:10.142334516Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 117048,
+      "spentMicros": 1358
+    },
+    {
+      "at": "2027-01-02T01:50:11.363761497Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 117743,
+      "spentMicros": 1034
+    },
+    {
+      "at": "2027-01-02T01:50:12.559561354Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 118448,
+      "spentMicros": 1821
+    },
+    {
+      "at": "2027-01-02T01:50:14.577117093Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 120090,
+      "spentMicros": 1828
+    },
+    {
+      "at": "2027-01-02T01:50:16.478411978Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-05",
+      "reservedMicros": 121428,
+      "spentMicros": 681
+    },
+    {
+      "at": "2027-01-02T01:50:17.060340834Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 115065,
+      "spentMicros": 1130
+    },
+    {
+      "at": "2027-01-02T01:50:18.320012542Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 117073,
+      "spentMicros": 1408
+    },
+    {
+      "at": "2027-01-02T01:50:19.477929324Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 117878,
+      "spentMicros": 1057
+    },
+    {
+      "at": "2027-01-02T01:50:20.702538868Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 118605,
+      "spentMicros": 1824
+    },
+    {
+      "at": "2027-01-02T01:50:22.833210837Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 120223,
+      "spentMicros": 2139
+    },
+    {
+      "at": "2027-01-02T01:50:24.989997129Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-06",
+      "reservedMicros": 121780,
+      "spentMicros": 759
+    },
+    {
+      "at": "2027-01-02T01:50:25.698793507Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 115030,
+      "spentMicros": 1122
+    },
+    {
+      "at": "2027-01-02T01:50:26.822769770Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 117038,
+      "spentMicros": 1317
+    },
+    {
+      "at": "2027-01-02T01:50:27.798395027Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 117730,
+      "spentMicros": 1754
+    },
+    {
+      "at": "2027-01-02T01:50:29.795496183Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 118615,
+      "spentMicros": 2513
+    },
+    {
+      "at": "2027-01-02T01:50:32.378710712Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 120955,
+      "spentMicros": 2533
+    },
+    {
+      "at": "2027-01-02T01:50:35.077806321Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-07",
+      "reservedMicros": 123083,
+      "spentMicros": 835
+    },
+    {
+      "at": "2027-01-02T01:50:35.737116774Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 115043,
+      "spentMicros": 1125
+    },
+    {
+      "at": "2027-01-02T01:50:37.165520775Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 117050,
+      "spentMicros": 3148
+    },
+    {
+      "at": "2027-01-02T01:50:40.408166864Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 118183,
+      "spentMicros": 1481
+    },
+    {
+      "at": "2027-01-02T01:50:41.607103272Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 118900,
+      "spentMicros": 1739
+    },
+    {
+      "at": "2027-01-02T01:50:43.514867535Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 120505,
+      "spentMicros": 1901
+    },
+    {
+      "at": "2027-01-02T01:50:45.385901712Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-08",
+      "reservedMicros": 122040,
+      "spentMicros": 718
+    },
+    {
+      "at": "2027-01-02T01:50:46.046530847Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 115083,
+      "spentMicros": 1140
+    },
+    {
+      "at": "2027-01-02T01:50:47.220910545Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 117090,
+      "spentMicros": 1448
+    },
+    {
+      "at": "2027-01-02T01:50:48.430036215Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 117870,
+      "spentMicros": 1127
+    },
+    {
+      "at": "2027-01-02T01:50:49.944240692Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 118640,
+      "spentMicros": 2010
+    },
+    {
+      "at": "2027-01-02T01:50:52.154284828Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 120413,
+      "spentMicros": 1843
+    },
+    {
+      "at": "2027-01-02T01:50:53.918092615Z",
+      "model": "gpt-6.2-sol",
+      "caseId": "B-09",
+      "reservedMicros": 121663,
+      "spentMicros": 677
     }
   ]
 }

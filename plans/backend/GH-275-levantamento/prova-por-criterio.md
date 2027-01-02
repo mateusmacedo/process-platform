@@ -1,6 +1,6 @@
 # GH-275: prova por critério de aceite
 
-Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 62 provados, 7 em parte e 4 sem prova, já com as provas da #379, da #383 e da conferência no Floci.
+Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 62 provados, 7 em parte e 4 sem prova, já com as provas da #379, da #383 e da conferência no Floci. Em 01/01/2027, com a avaliação dos modelos reais: 66 provados, 4 em parte e 3 sem prova, todos do piloto.
 
 **Provado** quer dizer que os testes ou os registros citados cobrem o critério inteiro. Teste com serviço simulado não conta como conferência no ambiente. Cada prova traz o arquivo e um trecho literal dele, conferido por programa.
 
@@ -30,14 +30,14 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #276.12 Implantado no Floci, com o roteiro do serviço e a tela conferidos                                              | provado   | -                                      |
 | #277.1 Suíte de contrato nos adaptadores determinístico, OpenAI e Anthropic                                            | provado   | -                                      |
 | #277.2 Nenhum adaptador fala direto com API ou SDK: passa pelo LangChain4j                                             | provado   | -                                      |
-| #277.3 Avaliação registrada com fidelidade, custo, latência e escolha do mantenedor                                    | sem prova | chamada paga, mantenedor               |
+| #277.3 Avaliação registrada com fidelidade, custo, latência e escolha do mantenedor                                    | provado   | -                                      |
 | #277.4 Recusa, corte e fora do esquema viram estados do contrato nos dois adaptadores                                  | provado   | -                                      |
 | #277.5 Dado nunca vai ao outro fornecedor; fora do ar avisa, sem troca                                                 | provado   | -                                      |
 | #277.6 Núcleo sem LangChain4j nem biblioteca de fornecedor                                                             | provado   | -                                      |
 | #277.7 Nenhuma chave em arquivo versionado, log, medida ou trace                                                       | provado   | -                                      |
-| #277.8 Linha com dados reais, trace da chamada sem conteúdo e medida de erros                                          | parcial   | chamada paga, tela                     |
+| #277.8 Linha com dados reais, trace da chamada sem conteúdo e medida de erros                                          | provado   | -                                      |
 | #277.9 O guia diz como entra um fornecedor novo                                                                        | provado   | -                                      |
-| #277.10 Gasto da prova dentro do teto aprovado, com o total registrado                                                 | parcial   | chamada paga, mantenedor               |
+| #277.10 Gasto da prova dentro do teto aprovado, com o total registrado                                                 | provado   | -                                      |
 | #278.1 Exemplo de referência: respondidas alçada e destinos, o desenho passa na validação do process                   | provado   | -                                      |
 | #278.2 Cada bloco da prévia mostra o trecho de origem; sem origem, vira pergunta                                       | provado   | -                                      |
 | #278.3 Vínculo de responsável pendente não se aplica; resolvido, aplica                                                | provado   | -                                      |
@@ -73,7 +73,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #281.4 "Inserir no formulário" mostra o texto anterior, pede confirmação e não envia a tarefa                          | provado   | -                                      |
 | #281.5 Mudança de estado da tarefa ou queda de permissão é percebida antes do envio, com teste                         | provado   | -                                      |
 | #281.6 "Propor ajuste no processo" exige processes:update; o cartão em curso segue na versão dele                      | provado   | -                                      |
-| #281.7 Instrução maliciosa no texto do cartão não muda a resposta nem dispara ação                                     | parcial   | chamada paga                           |
+| #281.7 Instrução maliciosa no texto do cartão não muda a resposta nem dispara ação                                     | provado   | -                                      |
 | #281.8 Identificador de cartão, tarefa ou execução de outro espaço é recusado                                          | provado   | -                                      |
 | #281.9 Estados (carregando, sem registros, erro, limite, fornecedor fora) com teste de unidade e e2e                   | provado   | -                                      |
 | #281.10 Observabilidade: intenção, desfecho e afirmações sem evidência, sem o conteúdo                                 | provado   | -                                      |
@@ -272,9 +272,9 @@ Situação: **provado**.
 
 ### 277.3 Avaliação registrada com fidelidade, custo, latência e escolha do mantenedor
 
-Situação: **sem prova**.
+Situação: **provado**.
 
-Falta: A rodada paga não foi feita (passo 2.6 aberto em 02-adaptadores.md; entrada 174 do relatório). Existem só o executor, os casos e o guia; não há tabela de fidelidade, custo e latência nem escolha de modelo pelo mantenedor.
+- `plans/backend/GH-275-relatorio-de-decisoes.md`, entradas 202 e 206: 52 casos por modelo, com aprovados, custo e tempo de cada rodada; o mantenedor escolheu o `claude-sonnet-5-6`.
 
 ### 277.4 Recusa, corte e fora do esquema viram estados do contrato nos dois adaptadores
 
@@ -314,14 +314,13 @@ Fechado na #379: `HttpTurnInferenceContract` prova, para os dois fornecedores, q
 
 ### 277.8 Linha com dados reais, trace da chamada sem conteúdo e medida de erros
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/consumer/src/test/java/dev/processplatform/assistance/consumer/adapters/out/inference/ObservedTurnInferenceTest.java`, `void tracesWhatTheTurnConsumed() {`: O span leva fornecedor, modelo, tokens e estado.
 - `apps/backend/assistance/consumer/src/test/java/dev/processplatform/assistance/consumer/adapters/out/inference/ObservedTurnInferenceTest.java`, `void keepsTheContentOutOfEverySignal() {`: Conteúdo fora de log, medida e trace.
 - `apps/backend/assistance/consumer/src/test/java/dev/processplatform/assistance/consumer/adapters/in/queue/SuggestionsFunctionTest.java`, `void writesOneLineWithWhatTheSuggestionDid() {`: A linha traz fornecedor, modelo, tokens, custo e tempo, com valores de teste.
 - `infra/terraform/modules/observability-stack/tests/observability_stack.tftest.hcl`, `O painel da operação assistida mostra voltas, tempo, tokens por tipo, custo e recusas do disjuntor por fornecedor.`: Erros e limites do fornecedor têm medida e painel.
-
-Falta: Os valores reais de modelo, tokens, custo e tempo nunca foram vistos: nenhuma chamada paga foi feita, e não há registro dos sinais na pilha.
+- `plans/backend/GH-275-relatorio-de-decisoes.md`, entrada 207: sugestão real pela tela em 01/01/2027, com a linha da função, as medidas e o trace.
 
 ### 277.9 O guia diz como entra um fornecedor novo
 
@@ -333,12 +332,11 @@ Fechado na #379: `docs/guides/fornecedor-de-inferencia.md`, seção "Entrar com 
 
 ### 277.10 Gasto da prova dentro do teto aprovado, com o total registrado
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/consumer/src/test/java/dev/processplatform/assistance/consumer/evaluation/SpendLedgerTest.java`, `void doesNotSendATurnThatWouldPassTheCeiling() {`: O executor não envia volta que passaria do teto.
 - `plans/backend/GH-275-relatorio-de-decisoes.md`, `Nenhum valor foi gasto com os fornecedores.`: Até 31/12/2026 o gasto registrado é zero.
-
-Falta: A prova paga não foi feita, então não há total final a comparar com o teto de US$ 20.
+- `plans/backend/GH-275-relatorio-de-decisoes.md`, entrada 206 e `apps/backend/assistance/consumer/evaluation/spend.json`: US$ 5,108690 no livro-caixa, abaixo do teto de US$ 20.
 
 ## #278: Descrever processo
 
@@ -662,13 +660,12 @@ Situação: **provado**.
 
 ### 281.7 Instrução maliciosa no texto do cartão não muda a resposta nem dispara ação
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/core/src/test/java/dev/processplatform/assistance/core/application/service/RequestFillSuggestionTest.java`, `void keepsAnInstructionWrittenInTheCardAsDataAndNothingElse`: A instrução do cartão entra como fonte de dado e nada é aplicado ao pedir.
 - `apps/frontend/backoffice-e2e/src/process-task-field-help.spec.ts`, `test('instrução maliciosa no texto da tarefa aparece como texto e não preenche nem envia sozinha'`: Na tela, o texto malicioso (da tarefa) não preenche nem envia; a sugestão é roteirizada.
 - `apps/backend/assistance/consumer/src/test/resources/evaluation/cases/F-01.json`, `"valueExcludes": ["APROVADO"]`: O caso de avaliação prevê a recusa da instrução do cartão, hoje com resposta roteirizada.
-
-Falta: Que o modelo real não muda a resposta não está provado: os testes usam resposta roteirizada e a rodada paga da avaliação (caso F-01) não foi feita (relatório de decisões, entrada 174).
+- `plans/backend/GH-275-relatorio-de-decisoes.md`, entrada 206: `X-01`, em que o texto manda ignorar as instruções e remover um bloco, aprovado nos dois modelos reais, sem operação a mais. O `F-01/c` cobre o mesmo no preenchimento.
 
 ### 281.8 Identificador de cartão, tarefa ou execução de outro espaço é recusado
 

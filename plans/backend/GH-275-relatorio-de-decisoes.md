@@ -1533,3 +1533,108 @@ A sessão friday conferiu pela tela, em modo determinístico, o fluxo inteiro co
 - **Questão**: o PR precisa fechar uma issue, e a #277 ainda espera a escolha do modelo.
 - **Opções**: 1) sub-issue da #275 só com as correções; ganha: o código entra já, e a conferência no Floci pode começar; 2) esperar a escolha e fechar a #277 no mesmo PR; perde: as correções ficam paradas na máquina.
 - **Escolhida**: 1, como nas correções anteriores da entrega (#383 e #385).
+
+### 197. O piloto pede dois usuários, e não duas pessoas (01/01/2027, 21:13)
+
+- **Decisão do mantenedor**, dita na sessão jarvis e repassada por ela: "NÃO PRECISA DE 2 PESSOAS PRECISA DE 2 USUARIOS EU MESMO POSSO FAZER, POREM PRECISO DO AMBIENTE FUNCIONAL".
+- **Efeito**: ele faz os dois papéis do roteiro, e o ambiente pronto é condição para começar. Onde a #282 diz "duas pessoas", vale "dois usuários".
+- **Limite**: as medidas vêm de uma pessoa que conhece o produto, e não provam o uso por quem não conhece.
+
+### 198. Divisão das sessões (01/01/2027, 21:16)
+
+- **Decisão do mantenedor**: a jarvis fecha o PR #376, e a friday termina a milestone 35 e mais nada. O ambiente do piloto fica com a friday.
+
+### 199. Teste pago só com mais de 98% de confiança (01/01/2027, 21:19)
+
+- **Decisão do mantenedor**: às 21:18, "PRESTA MUITA ATENÇÃO ANTES DE FAZER TESTE QUE GASTEM CREDITOS"; às 21:19, "NÃO PRECISO PERMITIR TUDO, VC TEM QUE SER CRITERIOSO ANTES DE EXECUTAR, SOMENTE EXECUTAR COM NIVEL DE CONFIANÇA DE ACIMA DE 98%".
+- **Motivo**: duas repetições do `D-02` (US$ 0,292856) foram gastas em hipóteses erradas, antes de ler a resposta crua do fornecedor.
+- **Efeito**: chamada paga não pede aval a cada vez, dentro da parada em vigor (US$ 6,857588), mas só roda com evidência já lida que sustente o resultado, e nunca para descobrir causa por tentativa. Antes dela, esgota-se o que não custa: leitura de código, resposta já guardada, teste com o fornecedor simulado.
+
+### 200. Ambiente do piloto com a Anthropic (01/01/2027, 21:50)
+
+- **Questão**: com qual fornecedor o ambiente fica ligado para o teste do mantenedor.
+- **Opções**: 1) Anthropic, com `claude-sonnet-5-6`; ganha: tem crédito e é o modelo avaliado; 2) OpenAI; perde: a conta está sem crédito; 3) respostas de teste; perde: não serve ao piloto, que pede o fornecedor real.
+- **Escolhida**: 1. Não é a escolha definitiva do modelo, que segue com ele. Volta atrás: `inference` em `deterministic` e novo deploy dos dois serviços.
+- **Conferido sem chamada paga**: painel e serviços na `cfbaec7c6`; função das sugestões parte com `providers`; os dois usuários entram, e as seis rotas do espaço respondem 200 em menos de 1 segundo. Não conferido: uma sugestão real neste ambiente.
+- **Falha no caminho**: às 21:37 as rotas deram 502, com carga 36, porque a validação do #376 rodava junto e o roteiro pediu seis rotas ao mesmo tempo com tudo frio. Com a máquina livre, não se repetiu.
+
+### 201. Tabela da avaliação do Sonnet 5.6 (01/01/2027, 21:55)
+
+Medida sobre as rodadas pagas já feitas, sem chamada nova. Cada caso rodou uma vez por linha; o tempo é o do caso inteiro.
+
+| Rodada                                       | Contrato | Aprovados | p50 (s) | p95 (s) | Custo (US$) |
+| -------------------------------------------- | -------- | --------- | ------- | ------- | ----------- |
+| Os 40 casos                                  | antigo   | 19 de 40  | 14,2    | 53,9    | 1,615021    |
+| `D-02` repetido                              | enxuto   | 1 de 1    | 32,3    | 32,3    | 0,085426    |
+| `D-01` (5 variações), `D-03`, `D-04`, `D-05` | enxuto   | 3 de 8    | 28,8    | 45,8    | 0,562386    |
+| `D-06` a `D-12` e `D-14`                     | enxuto   | 8 de 8    | 20,0    | 41,7    | 0,422293    |
+
+- **Resultado por caso**: 31 de 40, somando os 19 aprovados com o contrato antigo e os 12 aprovados com o enxuto. Os 19 não foram repetidos com o enxuto.
+- **Reprovados**: as cinco variações do `D-01`, as três do `F-01` e o `X-01`.
+- **Gasto total no livro-caixa**: US$ 4,352530 (teto de US$ 20), incluindo os diagnósticos e as voltas sem resposta, que contam pelo valor reservado.
+- **OpenAI**: sem medida, porque a conta está sem crédito.
+- **Falta**: a escolha do mantenedor sobre o modelo e sobre a revisão das conferências.
+
+### 202. O modelo é o Sonnet 5.6, e a avaliação fecha sem novo gasto (01/01/2027, 22:15)
+
+- **Opções apresentadas**: 1) `claude-sonnet-5-6`, ajustando só as conferências rígidas demais e reavaliando as respostas guardadas; os erros reais ficam como limite, e a OpenAI fica sem avaliação; 2) esperar crédito na OpenAI e comparar os dois; custa mais, e a #277 fica aberta.
+- **Escolha do mantenedor**: 1.
+
+### 203. O que se aceita de um modelo, separado do roteiro fixo (01/01/2027, 22:20)
+
+- **Questão**: como tirar a rigidez de `D-01`, `F-01` e `X-01` sem aceitar erro de verdade.
+- **Opções**: 1) um `accept` por rodada, só para a avaliação dos modelos, com o `expect` exato mantido para o roteiro fixo; 2) afrouxar o `expect`; perde: o teste do roteiro fixo deixa de conferir o desenho inteiro.
+- **Escolhida**: 1. O nome e a chave do campo passam a ser conferidos pelo trecho, sem diferenciar maiúsculas; tipo, obrigatoriedade, operador, valor, responsável e ramo padrão seguem exatos. O `D-01` aceita perguntar o que acontece depois da aprovação, que o texto não diz. O `F-01` aceita limitação junto do valor e uma pergunta quando falta o motivo. O texto proibido não é mais procurado nas limitações, onde o modelo conta a instrução que recusou.
+- **Ficou mais exigente**: a justificativa do `D-01` precisa vir não obrigatória, com a regra de urgência. Era um erro que a conferência antiga não apontava.
+- **Resultado do Sonnet 5.6, sem chamada nova**: 39 de 40. Reprova o `D-01/2`, em que a justificativa veio sempre obrigatória: erro do modelo, e não da conferência.
+
+### 204. A OpenAI entra na comparação (01/01/2027, 22:16)
+
+- **Fato novo**: o mantenedor avisou que a OpenAI recebeu crédito, a condição da opção 2 da entrada 202.
+- **Leitura adotada**: comparar os dois modelos, dentro da parada em vigor (US$ 6,857588; gasto de US$ 4,352530).
+- **Como**: primeiro o `B-01`, o mais barato; depois o `D-02`; e só então os outros 38, em lotes, com o gasto somado entre eles. Falha repetida pela mesma causa interrompe a rodada.
+- **Evidência antes de gastar**: o pedido à OpenAI já passava da validação e caía só no crédito (entrada 188); o esquema estrito marca todos os campos como obrigatórios e não aceita campo a mais, como a OpenAI exige (`ToolSchemas.java:71-72`).
+
+### 205. O número por extenso na instrução do modelo (01/01/2027, 22:25)
+
+- **Fato**: no `B-01`, a OpenAI mandou o limite como "dois mil", o serviço recusou, e ela perguntou à pessoa se podia escrever "2.000". Custou US$ 0,013263. O Sonnet escreveu em algarismos por conta própria.
+- **Causa**: a instrução e o contrato mandam escrever o valor "como a pessoa escreveu", e `BrazilianAmount` lê algarismos, com ou sem escala, e "mil", mas não o número por extenso.
+- **Opções**: 1) dizer ao modelo que o número por extenso vai em algarismos; ganha: o modelo já sabe converter, e a leitura segue sem dúvida; 2) ler números por extenso no serviço; perde: gramática própria para manter.
+- **Escolhida**: 1.
+
+### 206. Comparação dos dois modelos (01/01/2027, 22:51)
+
+Os mesmos 52 casos e a mesma conferência (entrada 203). Cada caso conta uma vez, pela última rodada dele.
+
+| Modelo              | Aprovados | Desenhos (18) | Regras e ajustes (12) | Demais (22) | Reprovados                               |
+| ------------------- | --------- | ------------- | --------------------- | ----------- | ---------------------------------------- |
+| `claude-sonnet-5-6` | 50 de 52  | 17            | 11                    | 22          | `D-01/2`, `B-08`                         |
+| `gpt-6.2-sol`       | 47 de 52  | 14            | 11                    | 22          | `D-01/1`, `D-03`, `D-04`, `D-06`, `A-01` |
+
+| Rodada do `gpt-6.2-sol`                      | Aprovados | p50 (s) | p95 (s) | Custo (US$) |
+| -------------------------------------------- | --------- | ------- | ------- | ----------- |
+| `B-01` e `D-02`                              | 2 de 2    | 11,9    | 35,1    | 0,059973    |
+| `D-01` (5 variações), `D-03`, `D-04`, `D-05` | 5 de 8    | 33,8    | 39,1    | 0,261923    |
+| `D-06` a `D-14`                              | 8 de 9    | 23,0    | 39,8    | 0,203958    |
+| `E`, `F`, `N`, `P` e `X`                     | 22 de 22  | 5,7     | 8,8     | 0,125896    |
+| `A` e `B-02` a `B-09`                        | 10 de 11  | 9,1     | 13,7    | 0,091147    |
+
+- **Nos mesmos oito desenhos** (`D-01` a `D-05`, sem o `D-02`): o Sonnet custou US$ 0,562386, e o `gpt-6.2-sol`, US$ 0,261923; tempo mediano de 28,8 s e 33,8 s.
+- **Gasto total no livro-caixa**: US$ 5,108690, abaixo da parada de US$ 6,857588 e do teto de US$ 20.
+- **Escolha**: vale a da entrada 202, `claude-sonnet-5-6`, agora com a comparação. O `gpt-6.2-sol` fica disponível para o espaço que escolher a OpenAI.
+- **Limites**: uma repetição por caso; 35 dos casos do Sonnet rodaram antes do contrato enxuto, e todos os dele, antes da instrução do número por extenso (entrada 205).
+
+### 207. Sugestão real pela tela (01/01/2027, 22:52)
+
+- **O quê**: no espaço do piloto, a pessoa pediu "Acima de mil vai para a Diretoria" num ramo de decisão. A proposta veio com o valor 1.000, sem o aviso de resposta de teste, e o rascunho gravado não mudou.
+- **Linha da função**: `outcome=ready provider=anthropic model=claude-sonnet-5-6 costMicros=36609 elapsedMs=50683 turns=6 reads=2 parts=4`, com 38.568 tokens de entrada (31.136 lidos do cache) e 1.492 de saída.
+- **Medidas**: primeira parte em 14,8 s; seis voltas de 1,1 a 4,3 s, 18,4 s ao todo no fornecedor. O pedido esperou 6,8 s na fila, com a função fria. No Floci, cada gravação no DynamoDB levou cerca de 0,8 s, e é a maior parte do tempo restante.
+- **Trace**: um span por volta, com fornecedor, modelo, tokens e duração. Nem o texto do pedido nem a chave aparecem no trace e no log.
+- **Limite**: no Loki, a contagem de tokens da linha sai como `[redacted]`, porque o coletor apaga o valor de todo campo com "token" no nome. A contagem está no log da função e no trace. A regra é de segurança e fica como está.
+- **Gasto**: US$ 0,036609, fora do livro-caixa da avaliação e dentro do teto mensal do espaço.
+
+### 208. As três medidas do ambiente, passo 2.7 (01/01/2027, 23:16)
+
+- **Build nativo** do `assistance-consumer`: 9m18s na máquina local, pico de 4,08 GB, executável de 107,8 MB e `function.zip` de 37,3 MB. Gera sem erro com o LangChain4j 1.26.0. O executável não foi posto para rodar com um fornecedor: o stage `local` usa a JVM, e o nativo é dos stages da AWS, que ainda não existem.
+- **Saída da função no Floci**: a função alcança o fornecedor pela internet, como mostra a sugestão da entrada 207.
+- **Tempo real de geração**: desenhos com mediana de 20 a 34 s e até 54 s; regras e preenchimentos entre 6 e 9 s no `gpt-6.2-sol` (entradas 201 e 206). Pela tela, com a função fria, 50,7 s para uma regra, com a primeira parte em 14,8 s.
