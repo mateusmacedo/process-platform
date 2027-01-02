@@ -147,7 +147,11 @@ record EvaluationCase(String id, String intent, String design, String text,
             .toList(),
         new SuggestionBase("processo-1", 1, 0, List.of()), selected());
     return Suggestion.requested(origin, request,
-        EvaluationDesigns.named(design), LIMITS, now);
+        EvaluationDesigns.named(design),
+        request.intent().drawsTheLevel()
+            ? EvaluationDesigns.ACTIVITIES
+            : List.of(),
+        LIMITS, now);
   }
 
   private SuggestionSelection selected() {

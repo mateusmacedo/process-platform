@@ -1,0 +1,34 @@
+{
+  "id": "C-06",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Depois de liberada, o sistema imprime sozinho o crachá do visitante.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "explain",
+          "arguments": {
+            "text": "Nada foi mudado.",
+            "references": [],
+            "limitations": [
+              "Não há atividade automática que imprima o crachá."
+            ],
+            "fieldSuggestion": {
+              "fieldId": "",
+              "value": ""
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 2,
+    "hasLimitation": true
+  }
+}

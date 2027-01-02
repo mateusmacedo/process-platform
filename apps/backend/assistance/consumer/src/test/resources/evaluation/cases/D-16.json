@@ -1,0 +1,148 @@
+{
+  "id": "D-16",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O aluno informa o nome e o curso. O sistema publica uma mensagem no mural com o nome do aluno. O processo termina concluído.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A inscrição do aluno vira uma mensagem no mural."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Informar inscrição"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Nome",
+            "fieldType": "text",
+            "key": "nome",
+            "required": true
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f2",
+            "nodeId": "n2",
+            "label": "Curso",
+            "fieldType": "text",
+            "key": "curso",
+            "required": true
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "automated-task",
+            "label": "Publicar no mural"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "set_activity",
+          "arguments": {
+            "nodeId": "n3",
+            "value": "mural.publicar.v1"
+          }
+        },
+        {
+          "name": "set_activity_input",
+          "arguments": {
+            "nodeId": "n3",
+            "key": "texto",
+            "value": "Nova inscrição: {{n2.nome}}"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "end",
+            "label": "Inscrição concluída"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "set_outcome",
+          "arguments": {
+            "nodeId": "n4",
+            "value": "completed",
+            "label": ""
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setActivity",
+        "matches": {
+          "value": "mural.publicar.v1"
+        }
+      },
+      {
+        "type": "setActivityInput",
+        "matches": {
+          "key": "texto"
+        },
+        "contains": {
+          "value": ".nome}}"
+        }
+      },
+      {
+        "type": "setOutcome",
+        "matches": {
+          "value": "completed"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 1,
+    "stepKinds": ["automated-task", "end", "human-task", "start"]
+  }
+}

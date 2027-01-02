@@ -1,0 +1,80 @@
+{
+  "id": "C-05",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Depois de liberada, o sistema reserva uma sala para o dia da visita, com o nome do visitante no assunto. Só então a pessoa é recebida.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Uma tarefa automática reserva a sala entre a liberação e a recepção."
+          }
+        },
+        {
+          "name": "insert_step",
+          "arguments": {
+            "id": "n1",
+            "edgeId": "liberar-approved",
+            "port": "out",
+            "kind": "automated-task",
+            "label": "Reservar sala"
+          }
+        },
+        {
+          "name": "set_activity",
+          "arguments": {
+            "nodeId": "n1",
+            "value": "sala.reservar.v1"
+          }
+        },
+        {
+          "name": "set_activity_input",
+          "arguments": {
+            "nodeId": "n1",
+            "key": "assunto",
+            "value": "Visita de {{pedir.nome}}"
+          }
+        },
+        {
+          "name": "set_activity_input",
+          "arguments": {
+            "nodeId": "n1",
+            "key": "dia",
+            "value": "{{pedir.dia}}"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setActivity",
+        "matches": {
+          "value": "sala.reservar.v1"
+        }
+      },
+      {
+        "type": "setActivityInput",
+        "matches": {
+          "key": "dia",
+          "value": "{{pedir.dia}}"
+        }
+      },
+      {
+        "type": "setActivityInput",
+        "matches": {
+          "key": "assunto"
+        },
+        "contains": {
+          "value": "{{pedir.nome}}"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

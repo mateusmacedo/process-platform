@@ -1,0 +1,42 @@
+{
+  "id": "C-01",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Mude o nome da etapa Receber visitante para Registrar a chegada.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A etapa passa a se chamar Registrar a chegada."
+          }
+        },
+        {
+          "name": "rename_step",
+          "arguments": {
+            "nodeId": "receber",
+            "label": "Registrar a chegada"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "renameStep",
+        "matches": {
+          "nodeId": "receber"
+        },
+        "contains": {
+          "label": "registrar a chegada"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

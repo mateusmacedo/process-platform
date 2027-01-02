@@ -1,0 +1,32 @@
+{
+  "id": "C-07",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Tire a liberação da visita.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "explain",
+          "arguments": {
+            "text": "Nada foi mudado.",
+            "references": [],
+            "limitations": ["Uma aprovação não pode ser retirada por aqui."],
+            "fieldSuggestion": {
+              "fieldId": "",
+              "value": ""
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 2,
+    "questionOrLimitation": true
+  }
+}
