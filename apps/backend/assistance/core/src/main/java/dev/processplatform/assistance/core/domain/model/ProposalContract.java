@@ -234,7 +234,8 @@ final class ProposalContract {
         orBlank(ComparisonOperators.CODES)));
     fields.put(VALUE, new Text(
         "O valor comparado, pelo tipo do dado: número como a pessoa "
-            + "escreveu (1.000,00, mil ou R$ 1.000), data como 2026-12-31, "
+            + "escreveu (1.000,00, mil ou R$ 1.000), mas em algarismos quando "
+            + "vier por extenso (dois mil vira 2.000), data como 2026-12-31, "
             + "true ou false na caixa de marcar e a opção como está escrita; "
             + "em setDeadline, quantidade inteira e unidade em inglês, como "
             + "2 days (minutes, hours, days ou weeks)"));
