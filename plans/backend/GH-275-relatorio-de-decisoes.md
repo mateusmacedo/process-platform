@@ -1733,3 +1733,9 @@ Escolhas feitas pelo caminho recomendado ao escrever o núcleo, registradas junt
 - **Decisão do mantenedor**: "depois que terminar as correções, reproduzir o fluxo que estava tentando criar, deixar disponivel no ambiente para que eu possa simular e validar".
 - **Como. Opções**: alterar o rascunho dele; criar um processo novo no mesmo espaço. **Escolhida**: o processo novo. **Por quê**: o rascunho é dele e mostra o defeito que originou as correções. O fluxo é dado do ambiente, e não código, como mandou a decisão 213.
 - **Ambiente**: fica ligado depois da montagem, para ele usar.
+
+### 223. Correções da esteira e da revisão do conjunto (02/01/2027)
+
+- **Classe com dependências demais (`ProposalReview`, regra S6539). Opções**: marcar o achado como aceito (proibido pela rule `ci-quality`); tirar só a checagem do dado perdido; tirar também o caminho das decisões novas e o aviso de dado sem garantia. **Escolhida**: a última, em `LostData`, `RoutedDecisions` e `UnguaranteedData.of`. **Por quê**: a primeira divisão sozinha manteve a contagem em 21, como o Sonar confirmou.
+- **Resposta só com limitação. Opções**: recusar, como antes; aceitar. **Escolhida**: aceitar. **Por quê**: a instrução manda o modelo dizer o que ficou de fora quando nada serve, e a conferência recusava essa resposta quando vinha sem texto.
+- **Chave do dado no serviço (decisão 219)**: provada com dois testes que faltavam: renomear o bloco que uma condição lê, e tirar o primeiro de dois blocos de mesmo nome quando a condição lê o segundo.
