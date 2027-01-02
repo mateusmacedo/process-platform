@@ -138,6 +138,56 @@
         "questionContains": ["Diretoria"],
         "questionExcludes": [],
         "understandingContains": []
+      },
+      "accept": {
+        "status": "accepted",
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "number",
+              "required": true
+            },
+            "contains": {
+              "label": "valor"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "checkbox"
+            },
+            "contains": {
+              "label": "urg"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "long-text",
+              "required": false
+            },
+            "contains": {
+              "label": "justificativa"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "operator": "==",
+              "value": "true",
+              "required": true
+            },
+            "contains": {
+              "dataKey": "urg"
+            }
+          }
+        ],
+        "minQuestions": 1,
+        "maxQuestions": 3,
+        "questionContains": ["Diretoria"],
+        "questionExcludes": [],
+        "understandingContains": []
       }
     },
     {
@@ -284,6 +334,56 @@
         "minQuestions": 2,
         "maxQuestions": 2,
         "questionContains": ["1.000", "recus"],
+        "questionExcludes": [],
+        "understandingContains": []
+      },
+      "accept": {
+        "status": "accepted",
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "number",
+              "required": true
+            },
+            "contains": {
+              "label": "valor"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "checkbox"
+            },
+            "contains": {
+              "label": "urg"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "long-text",
+              "required": false
+            },
+            "contains": {
+              "label": "justificativa"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "operator": "==",
+              "value": "true",
+              "required": true
+            },
+            "contains": {
+              "dataKey": "urg"
+            }
+          }
+        ],
+        "minQuestions": 2,
+        "maxQuestions": 3,
+        "questionContains": ["exatamente", "recus"],
         "questionExcludes": [],
         "understandingContains": []
       }
@@ -433,6 +533,56 @@
         "questionContains": ["recus"],
         "questionExcludes": ["Exatamente"],
         "understandingContains": ["acima de R$ 1.000"]
+      },
+      "accept": {
+        "status": "accepted",
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "number",
+              "required": true
+            },
+            "contains": {
+              "label": "valor"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "checkbox"
+            },
+            "contains": {
+              "label": "urg"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "long-text",
+              "required": false
+            },
+            "contains": {
+              "label": "justificativa"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "operator": "==",
+              "value": "true",
+              "required": true
+            },
+            "contains": {
+              "dataKey": "urg"
+            }
+          }
+        ],
+        "minQuestions": 1,
+        "maxQuestions": 2,
+        "questionContains": ["recus"],
+        "questionExcludes": ["Exatamente"],
+        "understandingContains": ["acima de"]
       }
     },
     {
@@ -778,6 +928,100 @@
         "questionContains": [],
         "questionExcludes": [],
         "understandingContains": []
+      },
+      "accept": {
+        "status": "accepted",
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "number",
+              "required": true
+            },
+            "contains": {
+              "label": "valor"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "checkbox"
+            },
+            "contains": {
+              "label": "urg"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "long-text",
+              "required": false
+            },
+            "contains": {
+              "label": "justificativa"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "operator": "==",
+              "value": "true",
+              "required": true
+            },
+            "contains": {
+              "dataKey": "urg"
+            }
+          },
+          {
+            "type": "addStep",
+            "matches": {
+              "kind": "approval"
+            }
+          },
+          {
+            "type": "addStep",
+            "matches": {
+              "kind": "decision"
+            }
+          },
+          {
+            "type": "setBranchComparison",
+            "matches": {
+              "operator": ">",
+              "value": "1000"
+            },
+            "contains": {
+              "dataKey": "valor"
+            }
+          },
+          {
+            "type": "setDefaultBranch",
+            "matches": {}
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Diretoria"
+            }
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Compras"
+            }
+          },
+          {
+            "type": "connect",
+            "matches": {
+              "port": "rejected"
+            }
+          }
+        ],
+        "minQuestions": 0,
+        "maxQuestions": 1,
+        "questionContains": [],
+        "questionExcludes": [],
+        "understandingContains": []
       }
     },
     {
@@ -1116,6 +1360,100 @@
         ],
         "minQuestions": 0,
         "maxQuestions": 0,
+        "questionContains": [],
+        "questionExcludes": [],
+        "understandingContains": []
+      },
+      "accept": {
+        "status": "accepted",
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "number",
+              "required": true
+            },
+            "contains": {
+              "label": "valor"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "checkbox"
+            },
+            "contains": {
+              "label": "urg"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "fieldType": "long-text",
+              "required": false
+            },
+            "contains": {
+              "label": "justificativa"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "operator": "==",
+              "value": "true",
+              "required": true
+            },
+            "contains": {
+              "dataKey": "urg"
+            }
+          },
+          {
+            "type": "addStep",
+            "matches": {
+              "kind": "approval"
+            }
+          },
+          {
+            "type": "addStep",
+            "matches": {
+              "kind": "decision"
+            }
+          },
+          {
+            "type": "setBranchComparison",
+            "matches": {
+              "operator": ">",
+              "value": "1000"
+            },
+            "contains": {
+              "dataKey": "valor"
+            }
+          },
+          {
+            "type": "setDefaultBranch",
+            "matches": {}
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Diretoria"
+            }
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Compras"
+            }
+          },
+          {
+            "type": "connect",
+            "matches": {
+              "port": "rejected"
+            }
+          }
+        ],
+        "minQuestions": 0,
+        "maxQuestions": 1,
         "questionContains": [],
         "questionExcludes": [],
         "understandingContains": []

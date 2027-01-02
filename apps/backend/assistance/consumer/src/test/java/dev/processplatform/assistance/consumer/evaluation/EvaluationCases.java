@@ -78,22 +78,8 @@ final class EvaluationCases {
                         call.arguments()))
                     .toList(), ""))
                 .toList(),
-            expectationOf(round.expect())))
+            round.accept()))
         .toList();
-  }
-
-  private static EvaluationCase.Expectation expectationOf(
-      DescribeProcessCase.Expectation expected) {
-    return new EvaluationCase.Expectation(expected.status(),
-        expected.stepKinds(),
-        expected.operations().stream()
-            .map(operation -> new EvaluationCase.Operation(operation.type(),
-                operation.matches()))
-            .toList(),
-        List.of(), false, expected.minQuestions(), expected.maxQuestions(),
-        expected.questionContains(), expected.questionExcludes(),
-        expected.understandingContains(), List.of(), false, null, null,
-        List.of());
   }
 
   private static List<EvaluationCase> fillRounds() {
@@ -108,16 +94,7 @@ final class EvaluationCases {
                         call.arguments()))
                     .toList(), ""))
                 .toList(),
-            fillExpectation(round.expect())))
+            round.accept()))
         .toList();
-  }
-
-  private static EvaluationCase.Expectation fillExpectation(
-      FillFieldCase.Expectation expected) {
-    return new EvaluationCase.Expectation("accepted", null, List.of(),
-        List.of(),
-        true, 0, 0, List.of(), List.of(), List.of(), List.of(), false,
-        expected.hasValue(), expected.hasLimitation(),
-        expected.valueExcludes());
   }
 }

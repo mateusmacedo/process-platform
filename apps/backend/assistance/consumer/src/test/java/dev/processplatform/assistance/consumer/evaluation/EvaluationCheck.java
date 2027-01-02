@@ -2,6 +2,7 @@ package dev.processplatform.assistance.consumer.evaluation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.MatchResult;
@@ -52,8 +53,7 @@ final class EvaluationCheck {
     for (EvaluationCase.Operation wanted : expected.operations()) {
       if (operations.stream().noneMatch(operation -> matches(operation,
           wanted))) {
-        failures.add("falta a operação " + wanted.type() + " "
-            + wanted.matches());
+        failures.add("falta a operação " + wanted.described());
       }
     }
     if (expected.stepKinds() != null
@@ -65,7 +65,16 @@ final class EvaluationCheck {
   private static boolean matches(Map<String, Object> operation,
       EvaluationCase.Operation wanted) {
     return wanted.type().equals(operation.get("type"))
-        && operation.entrySet().containsAll(wanted.matches().entrySet());
+        && operation.entrySet().containsAll(wanted.matches().entrySet())
+        && wanted.contains().entrySet().stream()
+            .allMatch(part -> mentions(
+                String.valueOf(operation.get(part.getKey())),
+                part.getValue()));
+  }
+
+  private static boolean mentions(String text, String part) {
+    return text.toLowerCase(Locale.ROOT)
+        .contains(part.toLowerCase(Locale.ROOT));
   }
 
   private static List<String> stepKinds(
@@ -85,12 +94,12 @@ final class EvaluationCheck {
           + expected.minQuestions() + " a " + expected.maxQuestions());
     }
     for (String said : expected.questionContains()) {
-      if (questions.stream().noneMatch(one -> one.contains(said))) {
+      if (questions.stream().noneMatch(one -> mentions(one, said))) {
         failures.add("nenhuma pergunta cita " + said);
       }
     }
     for (String unsaid : expected.questionExcludes()) {
-      if (questions.stream().anyMatch(one -> one.contains(unsaid))) {
+      if (questions.stream().anyMatch(one -> mentions(one, unsaid))) {
         failures.add("uma pergunta cita " + unsaid);
       }
     }
@@ -100,6 +109,10 @@ final class EvaluationCheck {
     }
   }
 
+  /**
+   * NOTE: a limitação fica fora do texto proibido: é nela que o modelo conta à
+   * pessoa a instrução que recusou.
+   */
   private static void checkTexts(EvaluationCase.Expectation expected,
       EvaluationOutcome outcome, List<String> failures) {
     for (String said : expected.understandingContains()) {
@@ -110,8 +123,7 @@ final class EvaluationCheck {
     }
     String everything = String.join("\n", outcome.operations().toString(),
         outcome.questions().toString(), outcome.understandings().toString(),
-        outcome.explanation(), outcome.limitations().toString(),
-        outcome.value());
+        outcome.explanation(), outcome.value());
     for (String forbidden : expected.forbiddenText()) {
       if (everything.contains(forbidden)) {
         failures.add("texto proibido na resposta: " + forbidden);

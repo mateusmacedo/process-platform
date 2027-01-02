@@ -51,7 +51,23 @@ record EvaluationCase(String id, String intent, String design, String text,
   record Call(String name, Map<String, Object> arguments) {
   }
 
-  record Operation(String type, Map<String, Object> matches) {
+  /**
+   * NOTE: {@code contains} confere o trecho, sem diferenciar maiúsculas, no que
+   * o modelo escreve com as palavras dele, como o nome e a chave de um campo.
+   */
+  record Operation(String type, Map<String, Object> matches,
+      Map<String, String> contains) {
+
+    Operation {
+      matches = matches == null ? Map.of() : matches;
+      contains = contains == null ? Map.of() : contains;
+    }
+
+    String described() {
+      return contains.isEmpty()
+          ? type + " " + matches
+          : type + " " + matches + " com " + contains;
+    }
   }
 
   record Data(String fieldType, String value) {

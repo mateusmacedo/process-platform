@@ -19,8 +19,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 record DescribeProcessCase(String id, String intent, String design,
     String text, List<Round> rounds) {
 
+  /**
+   * NOTE: {@code expect} é o do roteiro fixo, exato; {@code accept} é o que se
+   * aceita de um modelo, que escreve com as palavras dele.
+   */
   record Round(String id, List<Given> answers, List<Turn> script,
-      Expectation expect) {
+      Expectation expect,
+      EvaluationCase.Expectation accept) {
 
     @Override
     public String toString() {

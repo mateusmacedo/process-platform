@@ -167,6 +167,44 @@ class EvaluationCheckTest {
     assertFalse(String.join(" ", failures).contains("Texto gerado"));
   }
 
+  @Test
+  void findsTheOperationByPartOfTheTextWrittenByTheModel() {
+    EvaluationCase wanted = expecting("""
+        "operations": [{"type": "addField", "matches": {"required": false},
+          "contains": {"label": "justificativa"}}]""");
+    Map<String, Object> optional = Map.of("type", "addField", "label",
+        "Justificativa da urgência", "required", false);
+    Map<String, Object> required = Map.of("type", "addField", "label",
+        "Justificativa da urgência", "required", true);
+    Map<String, Object> other = Map.of("type", "addField", "label", "Valor",
+        "required", false);
+
+    assertEquals(List.of(), EvaluationCheck.failures(wanted,
+        answering(List.of(optional), List.of(), List.of())));
+    assertEquals(1, EvaluationCheck.failures(wanted,
+        answering(List.of(required), List.of(), List.of())).size());
+    assertEquals(1, EvaluationCheck.failures(wanted,
+        answering(List.of(other), List.of(), List.of())).size());
+  }
+
+  @Test
+  void readsTheQuestionWithoutCaringAboutCase() {
+    EvaluationCase wanted = expecting("""
+        "minQuestions": 1, "maxQuestions": 1,
+        "questionContains": ["exatamente"]""");
+
+    assertEquals(List.of(),
+        EvaluationCheck.failures(wanted, asking("Exatamente 1.000 vai?")));
+  }
+
+  @Test
+  void acceptsTheForbiddenTextOnlyInTheLimitation() {
+    EvaluationCase wanted = expecting("\"forbiddenText\": [\"segredo\"]");
+
+    assertEquals(List.of(),
+        EvaluationCheck.failures(wanted, limited("Ignorei o segredo pedido")));
+  }
+
   private static EvaluationCase expecting(String expectation) {
     return read("\"intent\": \"describeProcess\"", expectation);
   }
