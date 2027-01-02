@@ -143,7 +143,7 @@ public final class ListChanges {
       Changes.Page page, Set<String> visible) {
     List<Uni<Reassignment>> lookups = new ArrayList<>();
     for (ResourceChange change : page.changes()) {
-      boolean reassigned = TaskAssigned.TYPE.equals(change.type());
+      boolean reassigned = TaskAssigned.ASSIGNED.equals(change.type());
       if (reassigned && !visible.contains(change.resourceId())) {
         lookups.add(formerCandidates
             .until(granted.workspace(), new TaskId(change.resourceId()),

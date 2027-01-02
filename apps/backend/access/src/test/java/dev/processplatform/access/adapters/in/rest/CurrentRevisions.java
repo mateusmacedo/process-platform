@@ -56,13 +56,13 @@ final class CurrentRevisions implements Filter {
     if (segments.size() < 5) {
       return 0;
     }
-    String record = segments.get(4);
+    String recordId = segments.get(4);
     return switch (segments.get(3)) {
-      case "roles" -> seeds.roleRevision(workspace, record);
-      case "groups" -> seeds.groupRevision(workspace, record);
-      case "agents" -> seeds.agentRevision(workspace, record);
+      case "roles" -> seeds.roleRevision(workspace, recordId);
+      case "groups" -> seeds.groupRevision(workspace, recordId);
+      case "agents" -> seeds.agentRevision(workspace, recordId);
       case "members" -> seeds.memberRevision(workspace,
-          new PersonId(record));
+          new PersonId(recordId));
       default -> 0;
     };
   }

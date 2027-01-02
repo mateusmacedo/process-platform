@@ -12,6 +12,7 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static dev.processplatform.access.core.application.service.LegalWorkspace.assertFails;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -46,8 +47,8 @@ class AgentChangesTest {
     assertEquals(ANA, changed.supervisor());
     assertEquals(agent.status(), changed.status());
     assertEquals(2, changed.version());
-    assertTrue(await(agents.legal.memberships.find(ID, ANA))
-        .supervisionMark() != null);
+    assertNotNull(await(agents.legal.memberships.find(ID, ANA))
+        .supervisionMark());
   }
 
   @Test

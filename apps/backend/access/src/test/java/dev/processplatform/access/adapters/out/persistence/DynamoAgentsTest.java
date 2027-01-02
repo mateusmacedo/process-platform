@@ -103,8 +103,8 @@ class DynamoAgentsTest {
     dynamo.refusesWrites(
         canceled("None", "None", "None", "ConditionalCheckFailed"));
 
-    AccessError refusal = assertThrows(AccessError.class,
-        () -> await(agents.add(LEGAL, NEW, receipt())));
+    Uni<?> adding = agents.add(LEGAL, NEW, receipt());
+    AccessError refusal = assertThrows(AccessError.class, () -> await(adding));
 
     assertEquals(Code.INVALID_INPUT, refusal.code());
     assertEquals(Optional.of("supervisorId"), refusal.field());
@@ -148,8 +148,10 @@ class DynamoAgentsTest {
   void refusesASupervisorWhoLeftBeforeTheReplacement() {
     dynamo.refusesWrites(canceled("None", "None", "ConditionalCheckFailed"));
 
-    AccessError refusal = assertThrows(AccessError.class, () -> await(agents
-        .replace(LEGAL, STORED, agent("Triador", BIA, 1), receipt())));
+    Uni<?> replacing = agents.replace(LEGAL, STORED, agent("Triador", BIA, 1),
+        receipt());
+    AccessError refusal = assertThrows(AccessError.class,
+        () -> await(replacing));
 
     assertEquals(Optional.of("supervisorId"), refusal.field());
   }
@@ -160,8 +162,8 @@ class DynamoAgentsTest {
     item.setActions(List.of("fly"));
     dynamo.reads(row(AgentItem.class, item));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(agents.find(LEGAL, STORED.id())));
+    Uni<?> finding = agents.find(LEGAL, STORED.id());
+    assertThrows(IllegalStateException.class, () -> await(finding));
   }
 
   @Test

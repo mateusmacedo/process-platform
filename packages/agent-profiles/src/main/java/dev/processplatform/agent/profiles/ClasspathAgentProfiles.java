@@ -38,6 +38,7 @@ public final class ClasspathAgentProfiles implements AgentProfiles {
 
   static final String LOCATION = "/contracts/agent-profiles/";
   private static final String INDEX = "index.txt";
+  private static final String TITLE = "title";
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final List<AgentProfile> entries;
@@ -101,7 +102,7 @@ public final class ClasspathAgentProfiles implements AgentProfiles {
 
   private static AgentProfile profileOf(JsonNode node) {
     return new AgentProfile(textOf(node, "name"), versionOf(node),
-        textOf(node, "title"), textOf(node, "description"),
+        textOf(node, TITLE), textOf(node, "description"),
         codedOf(textOf(node, "capability"), AgentCapability.values(),
             AgentCapability::code),
         textOf(node, "objective"),
@@ -112,11 +113,11 @@ public final class ClasspathAgentProfiles implements AgentProfiles {
             action -> codedOf(action.asText(), AgentAction.values(),
                 AgentAction::code)),
         listOf(node, "returnReasons", reason -> new AgentReturnReason(
-            textOf(reason, "code"), textOf(reason, "title"))));
+            textOf(reason, "code"), textOf(reason, TITLE))));
   }
 
   private static AgentData dataOf(JsonNode node) {
-    return new AgentData(textOf(node, "id"), textOf(node, "title"),
+    return new AgentData(textOf(node, "id"), textOf(node, TITLE),
         textOf(node, "description"),
         codedOf(textOf(node, "type"), AgentDataType.values(),
             AgentDataType::code),

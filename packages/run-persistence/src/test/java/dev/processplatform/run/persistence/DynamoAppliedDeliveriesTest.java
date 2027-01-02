@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 
 import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
@@ -114,7 +115,8 @@ class DynamoAppliedDeliveriesTest {
     when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
         CompletableFuture.failedFuture(new IllegalStateException("fora")));
 
-    assertThrows(RuntimeException.class, () -> await(
-        applied.keep(WORKSPACE, RUN, List.of(broadcast("d-1")))));
+    Uni<?> keeping = applied.keep(WORKSPACE, RUN,
+        List.of(broadcast("d-1")));
+    assertThrows(RuntimeException.class, () -> await(keeping));
   }
 }

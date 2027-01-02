@@ -92,7 +92,7 @@ export function AgentsPanel({
       {dialog !== null && dialog.agentId === null && (
         <NewAgentDialog {...dialogProps} />
       )}
-      {dialog !== null && dialog.agentId !== null && (
+      {dialog?.agentId && (
         <EditAgentDialog {...dialogProps} agentId={dialog.agentId} />
       )}
     </>

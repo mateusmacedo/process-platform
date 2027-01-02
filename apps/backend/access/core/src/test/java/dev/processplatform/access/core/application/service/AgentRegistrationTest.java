@@ -11,6 +11,7 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static dev.processplatform.access.core.application.service.LegalWorkspace.await;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -63,8 +64,8 @@ class AgentRegistrationTest {
   void marksTheSupervisorInTheSameWrite() {
     agents.created("Triador", BIA);
 
-    assertTrue(await(agents.legal.memberships.find(ID, BIA))
-        .supervisionMark() != null);
+    assertNotNull(await(agents.legal.memberships.find(ID, BIA))
+        .supervisionMark());
   }
 
   @Test

@@ -228,7 +228,7 @@ function AgentFormDialog({
       {loading && record.failure === null && (
         <LoadingState label="Carregando o cadastro do agente…" />
       )}
-      {record !== null && record.failure !== null && (
+      {record?.failure && (
         <ErrorState message={record.failure} onRetry={record.reload} />
       )}
       {!loading && (

@@ -190,7 +190,7 @@ public sealed interface TaskFact {
   record TaskAssigned(Occurrence occurrence, List<String> candidates,
       List<String> formerCandidates) implements TaskFact {
 
-    public static final String TYPE = "task.assigned.v1";
+    public static final String ASSIGNED = "task.assigned.v1";
 
     public TaskAssigned {
       candidates = List.copyOf(candidates);
@@ -199,7 +199,7 @@ public sealed interface TaskFact {
 
     @Override
     public String type() {
-      return TYPE;
+      return ASSIGNED;
     }
   }
 
