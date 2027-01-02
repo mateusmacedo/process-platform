@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { block } from '../model/test-graph';
-import { renderBlock } from './block-properties-test-kit';
+import { directoryWithRoles, renderBlock } from './block-properties-test-kit';
 
 describe('BlockProperties: atividades', () => {
   it('converte a Etapa depois de mostrar que nada se perde', async () => {
@@ -95,13 +95,15 @@ describe('BlockProperties: atividades', () => {
     ).toBe('Papel responsável: Jurídico');
   });
 
-  it('edita papel aprovador, instruções e prazo da Aprovação e prende exceção', () => {
+  it('edita papel aprovador, instruções e prazo da Aprovação e prende exceção', async () => {
     const commands = renderBlock({
       graph: { nodes: [block({ id: 'ok', type: 'approval' })], edges: [] },
       nodeId: 'ok',
       lanes: [],
+      directory: directoryWithRoles('Diretoria'),
     });
 
+    await screen.findByRole('option', { name: 'Diretoria' });
     fireEvent.change(screen.getByLabelText('Papel aprovador'), {
       target: { value: 'Diretoria' },
     });

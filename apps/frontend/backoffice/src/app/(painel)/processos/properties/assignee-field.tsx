@@ -56,7 +56,7 @@ interface ChosenText {
   readonly missing: string;
 }
 
-const CHOSEN_TEXT: Readonly<Record<ChosenKind, ChosenText>> = {
+export const CHOSEN_TEXT: Readonly<Record<ChosenKind, ChosenText>> = {
   role: {
     label: 'Papel',
     placeholder: 'Escolha o papel',
@@ -202,7 +202,11 @@ interface HelpParams {
   readonly entries: readonly DirectoryEntry[];
 }
 
-function listHelp({ reading, text, entries }: HelpParams): string | undefined {
+export function listHelp({
+  reading,
+  text,
+  entries,
+}: HelpParams): string | undefined {
   if (reading.kind === 'unavailable') {
     return UNAVAILABLE_HELP;
   }
@@ -213,6 +217,34 @@ function listHelp({ reading, text, entries }: HelpParams): string | undefined {
     return text.empty;
   }
   return undefined;
+}
+
+export interface DirectoryFailureProps {
+  readonly reading: DirectoryReading;
+}
+
+/** A falha da leitura do espaço, com a nova tentativa; nos outros estados não mostra nada. */
+export function DirectoryFailure({ reading }: Readonly<DirectoryFailureProps>) {
+  if (reading.kind !== 'failed') {
+    return null;
+  }
+  return (
+    <div role="alert" className="small mt-1">
+      <p className="text-danger mb-1">
+        Não foi possível carregar os papéis e as pessoas do espaço.{' '}
+        {reading.message}
+      </p>
+      <CButton
+        size="sm"
+        color="primary"
+        variant="outline"
+        type="button"
+        onClick={reading.retry}
+      >
+        Tentar de novo
+      </CButton>
+    </div>
+  );
 }
 
 interface ChosenAssigneeSelectProps {
@@ -254,23 +286,7 @@ function ChosenAssigneeSelect({
           </option>
         ))}
       </CFormSelect>
-      {reading.kind === 'failed' ? (
-        <div role="alert" className="small mt-1">
-          <p className="text-danger mb-1">
-            Não foi possível carregar os papéis e as pessoas do espaço.{' '}
-            {reading.message}
-          </p>
-          <CButton
-            size="sm"
-            color="primary"
-            variant="outline"
-            type="button"
-            onClick={reading.retry}
-          >
-            Tentar de novo
-          </CButton>
-        </div>
-      ) : null}
+      <DirectoryFailure reading={reading} />
     </div>
   );
 }
@@ -281,7 +297,7 @@ function isMode(value: string): value is AssigneeMode {
 
 /**
  * Quem responde pela tarefa humana ou pela aprovação: qualquer membro com a permissão, um papel ou uma pessoa do
- * workspace ativo, pelo id, o responsável do cartão ou uma lista de candidatos. O papel em texto (e a raia) continua só
+ * workspace ativo, pelo id, o responsável do cartão ou uma lista de candidatos. O papel do bloco (e o da raia) continua só
  * descritivo. O mesmo
  * controle escolhe o responsável da reatribuição no vencimento (`expiryAssignee`) e o de quem desfaz a etapa no
  * cancelamento (`compensationAssignee`, que sem escolha vale o responsável do cartão).

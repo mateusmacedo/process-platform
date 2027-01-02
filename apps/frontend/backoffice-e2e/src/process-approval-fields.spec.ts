@@ -47,7 +47,9 @@ async function arrangeAwayFromMinimap(page: Page) {
 test.describe('editor de processos: aprovação', () => {
   test('insere a Aprovação na conexão, com as saídas Aprovado e Rejeitado', async ({
     page,
+    board,
   }) => {
+    board.defineRole({ id: 'role-board', name: 'Diretoria', permissions: [] });
     await openEditor(page);
 
     await page
@@ -62,7 +64,9 @@ test.describe('editor de processos: aprovação', () => {
     await expect(port(page, 'Saída Rejeitado de Aprovação')).toHaveCount(1);
     await expectInsertedFollowsApprovedExit(page);
 
-    await properties(page).getByLabel('Papel aprovador').fill('Diretoria');
+    await properties(page)
+      .getByLabel('Papel aprovador')
+      .selectOption('Diretoria');
     await expect(canvas(page).getByText('Aprovador: Diretoria')).toBeVisible();
 
     await arrangeAwayFromMinimap(page);

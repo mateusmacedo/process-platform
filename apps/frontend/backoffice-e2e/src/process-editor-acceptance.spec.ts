@@ -57,7 +57,13 @@ test.describe('editor de processos: aceite da edição', () => {
   test('corrige um problema pelo painel e a contagem de problemas cai', async ({
     page,
     processes,
+    board,
   }) => {
+    board.defineRole({
+      id: 'role-finance',
+      name: 'Financeiro',
+      permissions: [],
+    });
     processes.answerValidation(
       combined(missingConnections, humanTasksWithoutRole),
     );
@@ -74,7 +80,7 @@ test.describe('editor de processos: aceite da edição', () => {
     await expect(
       properties(page).getByLabel('Título', { exact: true }),
     ).toHaveValue('Tarefa humana');
-    await roleField(page).fill('Financeiro');
+    await roleField(page).selectOption('Financeiro');
 
     await expect(issueStatus(page)).toHaveText('2 problemas: 2 erros');
     await expect(
