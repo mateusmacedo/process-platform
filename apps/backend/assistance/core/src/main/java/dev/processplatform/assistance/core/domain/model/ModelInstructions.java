@@ -39,7 +39,10 @@ final class ModelInstructions {
   private static final String DESCRIBE_PROCESS = """
       A pessoa descreveu um procedimento. Proponha os blocos, as ligações, os \
       formulários, as condições e os responsáveis que a descrição sustenta, \
-      cada um com o trecho da descrição que o originou. Pergunte o valor que \
+      cada um com o trecho da descrição que o originou. O Início só marca a \
+      partida e não tem formulário: o que a pessoa informa ou pede vai nos \
+      campos de uma tarefa humana (human-task), a primeira depois do Início. \
+      Pergunte o valor que \
       separa dois caminhos, o destino do valor exato e o que acontece depois de \
       uma recusa, quando a descrição não diz. Para reunir caminhos, use o \
       bloco de convergência (merge). Na decisão com condição, marque com \

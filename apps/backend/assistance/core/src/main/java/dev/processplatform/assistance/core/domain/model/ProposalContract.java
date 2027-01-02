@@ -183,7 +183,8 @@ final class ProposalContract {
     fields.put(TYPE, new Choice(
         "O que a operação faz: addStep cria um bloco; insertStep cria um "
             + "bloco no meio de uma ligação; addBranch cria um ramo numa "
-            + "decisão; addField cria um campo no formulário; connect liga "
+            + "decisão; addField cria um campo no formulário de uma tarefa "
+            + "humana, e nunca no Início nem no Fim; connect liga "
             + "dois blocos; setBranchComparison escreve a condição de um "
             + "ramo; setDefaultBranch marca, por nodeId e branchId, o ramo "
             + "seguido quando nenhuma condição vale; "
