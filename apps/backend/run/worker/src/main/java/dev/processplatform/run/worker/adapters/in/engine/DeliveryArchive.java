@@ -117,9 +117,9 @@ final class DeliveryArchive {
       if (quantity == 0) {
         continue;
       }
+      String type = WorkflowMeasures.nameOf(kind);
       log.info("Entregas aplicadas arquivadas run={} tipo={} quantidade={}"
-          + " operação={}", run, WorkflowMeasures.nameOf(kind), quantity,
-          operation);
+          + " operação={}", run, type, quantity, operation);
       measures.deliveriesArchived(kind, quantity);
     }
   }
@@ -132,7 +132,7 @@ final class DeliveryArchive {
    * WHY: o escopo é destacado porque o cancelamento da execução, que
    * interromperia a consulta, derrubaria o pedido sem resposta.
    */
-  AppliedDelivery find(AppliedDelivery.Kind kind, String id) {
+  private AppliedDelivery find(AppliedDelivery.Kind kind, String id) {
     if (!older) {
       return null;
     }
@@ -146,17 +146,40 @@ final class DeliveryArchive {
       consulting.remove(consulted);
     }
     if (found[0] != null) {
+      String run = Workflow.getInfo().getWorkflowId();
+      String type = WorkflowMeasures.nameOf(kind);
       log.info("Entrega reconhecida pelo arquivo das aplicadas run={} tipo={}"
-          + " operação={}", Workflow.getInfo().getWorkflowId(),
-          WorkflowMeasures.nameOf(kind), operation);
+          + " operação={}", run, type, operation);
       measures.repeatedInArchive(kind);
     }
     return found[0];
   }
 
-  /** Espera a consulta em curso da mesma entrega, para ter a resposta dela. */
-  void awaitTurn(AppliedDelivery.Kind kind, String id) {
-    String consulted = kind + " " + id;
+  boolean hasRequest(String id) {
+    return find(AppliedDelivery.Kind.REQUEST, id) != null;
+  }
+
+  boolean hasCapacityExpiry(String id) {
+    return find(AppliedDelivery.Kind.CAPACITY_EXPIRY, id) != null;
+  }
+
+  boolean hasMilestoneAnswer(String id) {
+    return find(AppliedDelivery.Kind.MILESTONE_ANSWER, id) != null;
+  }
+
+  boolean hasSignalBroadcast(String id) {
+    return find(AppliedDelivery.Kind.SIGNAL_BROADCAST, id) != null;
+  }
+
+  /** A resposta que a mensagem teve, ou {@code null} quando ela é nova. */
+  MessageVerdict.Accepted messageVerdict(String id) {
+    AppliedDelivery kept = find(AppliedDelivery.Kind.MESSAGE, id);
+    return kept == null ? null : kept.verdict();
+  }
+
+  /** Espera a consulta em curso da mesma mensagem, para ter a resposta dela. */
+  void awaitMessage(String id) {
+    String consulted = AppliedDelivery.Kind.MESSAGE + " " + id;
     if (consulting.contains(consulted)) {
       Workflow.await(() -> !consulting.contains(consulted));
     }

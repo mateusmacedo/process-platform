@@ -43,7 +43,6 @@ import dev.processplatform.process.graph.domain.model.TaskBrief;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
-import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -672,7 +671,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     boolean unchecked = awaitsCarriedState();
     awaitCarriedState();
     if (receivedBefore(request) || !requests.add(request)
-        || archive.find(AppliedDelivery.Kind.REQUEST, request) != null) {
+        || archive.hasRequest(request)) {
       events.renewal().repeated(request);
       return false;
     }
@@ -844,13 +843,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** Traz do arquivo a resposta da mensagem que a memória não tem. */
   private void recallFromArchive(AddressedMessage message) {
     String key = message.deliveryKey();
-    archive.awaitTurn(AppliedDelivery.Kind.MESSAGE, key);
+    archive.awaitMessage(key);
     if (events.messages().knows(message)) {
       return;
     }
-    AppliedDelivery kept = archive.find(AppliedDelivery.Kind.MESSAGE, key);
-    if (kept != null) {
-      events.messages().remember(message, kept.verdict());
+    MessageVerdict.Accepted verdict = archive.messageVerdict(key);
+    if (verdict != null) {
+      events.messages().remember(message, verdict);
     }
   }
 
@@ -989,8 +988,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void capacityWaitExpired(CapacityExpiryInput expiry) {
     awaitCarriedState();
-    if (!expiries.add(expiry.eventId()) || archive.find(
-        AppliedDelivery.Kind.CAPACITY_EXPIRY, expiry.eventId()) != null) {
+    if (!expiries.add(expiry.eventId())
+        || archive.hasCapacityExpiry(expiry.eventId())) {
       events.discard(expiry, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1000,8 +999,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void milestoneAnswered(MilestoneAnswer answer) {
     awaitCarriedState();
-    if (!answered.add(answer.eventId()) || archive.find(
-        AppliedDelivery.Kind.MILESTONE_ANSWER, answer.eventId()) != null) {
+    if (!answered.add(answer.eventId())
+        || archive.hasMilestoneAnswer(answer.eventId())) {
       events.discard(answer, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1069,9 +1068,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void signalBroadcast(SignalBroadcast broadcast) {
     awaitCarriedState();
-    if (!broadcasts.add(broadcast.deliveryId()) || archive.find(
-        AppliedDelivery.Kind.SIGNAL_BROADCAST,
-        broadcast.deliveryId()) != null) {
+    if (!broadcasts.add(broadcast.deliveryId())
+        || archive.hasSignalBroadcast(broadcast.deliveryId())) {
       events.discard(broadcast, WorkflowMeasures.REPEATED);
       return;
     }

@@ -17,8 +17,6 @@ import dev.processplatform.process.graph.domain.model.SubprocessCalls;
 import dev.processplatform.process.graph.domain.model.VersionRef;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
-import dev.processplatform.run.core.application.service.ArchiveAppliedDeliveries;
-import dev.processplatform.run.core.application.service.FindAppliedDelivery;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
 import dev.processplatform.run.core.application.service.RecordChildRun;
 import dev.processplatform.run.core.domain.model.ActivationId;
@@ -67,10 +65,8 @@ public class EngineActivities implements RunActivities {
   private final ApplyEngineResult applyEngineResult;
   private final EngineRejections rejections;
   private final RecordChildRun recordChildRun;
-  private final RetainedDeliveries retainedDeliveries;
+  private final RunDeliveries deliveries;
   private final CandidateLookups candidates;
-  private final ArchiveAppliedDeliveries archiveAppliedDeliveries;
-  private final FindAppliedDelivery findAppliedDelivery;
 
   static final String WORKSPACE_DELETED_FAILURE = "WorkspaceDeleted";
   private static final Logger LOG = Logger.getLogger(EngineActivities.class);
@@ -79,19 +75,15 @@ public class EngineActivities implements RunActivities {
   public EngineActivities(ProcessApi process,
       ProjectRunEffects projectRunEffects,
       ApplyEngineResult applyEngineResult, EngineRejections rejections,
-      RecordChildRun recordChildRun, RetainedDeliveries retainedDeliveries,
-      CandidateLookups candidates,
-      ArchiveAppliedDeliveries archiveAppliedDeliveries,
-      FindAppliedDelivery findAppliedDelivery) {
+      RecordChildRun recordChildRun, RunDeliveries deliveries,
+      CandidateLookups candidates) {
     this.process = process;
     this.projectRunEffects = projectRunEffects;
     this.applyEngineResult = applyEngineResult;
     this.rejections = rejections;
     this.recordChildRun = recordChildRun;
-    this.retainedDeliveries = retainedDeliveries;
+    this.deliveries = deliveries;
     this.candidates = candidates;
-    this.archiveAppliedDeliveries = archiveAppliedDeliveries;
-    this.findAppliedDelivery = findAppliedDelivery;
   }
 
   /**
@@ -216,25 +208,17 @@ public class EngineActivities implements RunActivities {
 
   @Override
   public void archiveDeliveries(DeliveryArchiving archiving) {
-    archiveAppliedDeliveries
-        .execute(new ArchiveAppliedDeliveries.Command(
-            new WorkspaceId(archiving.workspaceId()),
-            new RunId(archiving.runId()), archiving.deliveries()))
-        .await().atMost(CALL_TIMEOUT);
+    deliveries.archive(archiving).await().atMost(CALL_TIMEOUT);
   }
 
   @Override
   public AppliedDelivery findDelivery(DeliveryLookup lookup) {
-    return findAppliedDelivery
-        .execute(new FindAppliedDelivery.Query(
-            new WorkspaceId(lookup.workspaceId()), new RunId(lookup.runId()),
-            lookup.kind(), lookup.id()))
-        .await().atMost(CALL_TIMEOUT).orElse(null);
+    return deliveries.find(lookup).await().atMost(CALL_TIMEOUT);
   }
 
   @Override
   public void deliverRetained(RetainedLookup lookup) {
-    retainedDeliveries.deliver(lookup).await().atMost(CALL_TIMEOUT);
+    deliveries.deliverRetained(lookup).await().atMost(CALL_TIMEOUT);
   }
 
   @Override

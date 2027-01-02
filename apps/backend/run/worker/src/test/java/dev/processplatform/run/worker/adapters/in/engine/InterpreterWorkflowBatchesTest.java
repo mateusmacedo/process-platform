@@ -248,7 +248,7 @@ class InterpreterWorkflowBatchesTest {
   /** Só a projeção: as outras atividades ficam sem quem as atenda. */
   private static EngineActivities projectingOn(DynamoRuns runs) {
     return new EngineActivities(null, new ProjectRunEffects(runs, CLOCK),
-        null, null, null, null, null, null, null);
+        null, null, null, null, null);
   }
 
   /** Projeta cada lote duas vezes, como a atividade que repete. */
