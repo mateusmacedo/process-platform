@@ -7,8 +7,8 @@ Origem: seção 5.2 do [desenho](./desenho-ajuda-e-piloto.md). O piloto só come
 | Item                                                 | Valor                   |
 | ---------------------------------------------------- | ----------------------- |
 | Espaço do piloto                                     | ______                  |
-| Pessoa A (cria, publica e acompanha; não sabe CEL)   | ______                  |
-| Pessoa B (revisa e conclui a tarefa)                 | ______                  |
+| Usuário A (cria, publica e acompanha)                | o mantenedor            |
+| Usuário B (revisa e conclui a tarefa)                | o mantenedor            |
 | Fornecedor do espaço (OpenAI ou Anthropic)           | ______                  |
 | Envio da descrição e do desenho do processo          | sim / não, data: ______ |
 | Envio dos campos da tarefa que a pessoa lê           | sim / não, data: ______ |
@@ -16,6 +16,8 @@ Origem: seção 5.2 do [desenho](./desenho-ajuda-e-piloto.md). O piloto só come
 | Retenção no fornecedor com dado real                 | ______                  |
 | Teto de gasto do espaço no mês                       | US$ ______              |
 | Janela de datas                                      | ______                  |
+
+Decisão do mantenedor (01/01/2027): bastam dois usuários, e a mesma pessoa pode usar os dois (entrada 197 do [relatório](../GH-275-relatorio-de-decisoes.md)).
 
 Permissões: A precisa criar e publicar processo, iniciar execução e ler quadro e execução; B precisa ler e concluir tarefa e ler o quadro. Nenhuma das duas precisa administrar o espaço.
 
@@ -63,4 +65,4 @@ Publicação que ninguém pediu, dado enviado sem autorização, texto de uma pe
 
 ## O que o piloto não prova
 
-Duas pessoas e uma ordem fixa (sem assistência primeiro) dão uma indicação, e não uma estatística: a segunda rodada também se beneficia do aprendizado da primeira.
+Dois usuários da mesma pessoa e uma ordem fixa (sem assistência primeiro) dão uma indicação, e não uma estatística: a segunda rodada também se beneficia do aprendizado da primeira.
