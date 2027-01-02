@@ -53,6 +53,7 @@ Se o ambiente já foi montado e só está parado:
 | Recurso                         | Permissões                                                                                           |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Descrever processo              | Ver processos, Criar processos. Para gravar e publicar: Alterar processos e Publicar processos       |
+| Mudar o processo aberto         | Ver processos, Alterar processos                                                                     |
 | Ajustar e testar uma regra      | Ver processos, Alterar processos                                                                     |
 | Explicar o caminho de um cartão | Ver quadros. A explicação usa só o que a pessoa pode ler (Ver execuções, Ver processos, Ver tarefas) |
 | Propor ajuste pela explicação   | Alterar processos                                                                                    |
@@ -142,6 +143,21 @@ Ao descrever um processo ou ajustar uma regra, aparecem as etapas enquanto a sug
 **O que esperar.** O desenho aparece aos poucos, ao lado do pedido. **Aplicar ao rascunho** só libera com a proposta completa. Se aparecer **O rascunho mudou. A proposta foi descartada.**, peça de novo.
 
 **O que não faz.** Não publica o processo: aplicar só altera o rascunho. A publicação fica barrada enquanto faltar escolher um responsável.
+
+### Mudar o processo aberto
+
+**Onde.** Menu **Processos** > **Editor**, com um processo aberto, botão **Assistência** na barra do editor.
+
+**O que fazer.**
+
+1. Em **O que mudar no processo**, escreva a mudança: incluir, tirar, trocar o nome ou religar etapas, pedir uma informação a mais, dizer como o processo termina ou o que o sistema faz sozinho.
+2. Clique em **Gerar proposta** e responda às perguntas, se houver.
+3. Revise a lista: cada mudança mostra o **Antes** e o **Depois**, e o bloco que sai traz a marca **Removido**.
+4. Clique em **Aplicar ao rascunho**, ou em **Descartar**. O painel continua aberto para outra instrução.
+
+**O que esperar.** **Desfazer** volta a mudança inteira de uma vez. O que a assistência não conseguiu fazer aparece em **Ficou de fora**, antes de aplicar.
+
+**O que não faz.** Não escolhe a conexão de uma tarefa automatizada: você a escolhe nas propriedades do bloco, e sem ela o processo não publica.
 
 ### Ajustar uma regra com linguagem comum
 

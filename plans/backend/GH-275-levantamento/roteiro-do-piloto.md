@@ -4,18 +4,18 @@ Origem: seção 5.2 do [desenho](./desenho-ajuda-e-piloto.md). O piloto só come
 
 ## Antes de começar
 
-| Item                                                 | Valor                   |
-| ---------------------------------------------------- | ----------------------- |
-| Espaço do piloto                                     | ______                  |
-| Usuário A (cria, publica e acompanha)                | o mantenedor            |
-| Usuário B (revisa e conclui a tarefa)                | o mantenedor            |
-| Fornecedor do espaço (OpenAI ou Anthropic)           | ______                  |
-| Envio da descrição e do desenho do processo          | sim / não, data: ______ |
-| Envio dos campos da tarefa que a pessoa lê           | sim / não, data: ______ |
-| Envio do título, da descrição e dos campos do cartão | sim / não, data: ______ |
-| Retenção no fornecedor com dado real                 | ______                  |
-| Teto de gasto do espaço no mês                       | US$ ______              |
-| Janela de datas                                      | ______                  |
+| Item                                                 | Valor                                     |
+| ---------------------------------------------------- | ----------------------------------------- |
+| Espaço do piloto                                     | "Piloto operação assistida"               |
+| Usuário A (cria, publica e acompanha)                | o mantenedor                              |
+| Usuário B (revisa e conclui a tarefa)                | o mantenedor                              |
+| Fornecedor do espaço (OpenAI ou Anthropic)           | Anthropic, `claude-sonnet-5-6`            |
+| Envio da descrição e do desenho do processo          | sim, só dado fictício, data: 02/01/2027   |
+| Envio dos campos da tarefa que a pessoa lê           | sim, só dado fictício, data: 02/01/2027   |
+| Envio do título, da descrição e dos campos do cartão | sim, só dado fictício, data: 02/01/2027   |
+| Retenção no fornecedor com dado real                 | não se aplica: nenhum dado real é enviado |
+| Teto de gasto do espaço no mês                       | US$ 10                                    |
+| Janela de datas                                      | a partir de 02/01/2027                    |
 
 Decisão do mantenedor (01/01/2027): bastam dois usuários, e a mesma pessoa pode usar os dois (entrada 197 do [relatório](../GH-275-relatorio-de-decisoes.md)).
 
