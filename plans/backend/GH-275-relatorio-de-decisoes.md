@@ -1646,3 +1646,84 @@ Os mesmos 52 casos e a mesma conferência (entrada 203). Cada caso conta uma vez
 - **Opções**: 1) dizer na instrução e no contrato onde o formulário fica, com a descrição que falhou como caso `D-15`; 2) devolver ao modelo o motivo detalhado de cada recusa; ganha: cobre outras causas; perde: muda o veredito em todas as camadas, às vésperas do piloto; 3) aceitar campos no Início; perde: o motor não tem esse formulário.
 - **Escolhida**: 1. A 2 fica como melhoria, se outra recusa genérica aparecer no piloto.
 - **Resultado**: o `D-15` passou no `claude-sonnet-5-6`, em 31,5 s e US$ 0,092990, com a tarefa "Registrar pedido", a justificativa obrigatória só quando urgente e nenhuma pergunta. Livro-caixa: US$ 5,201680. Falta a mesma descrição pela tela, depois da implantação.
+
+### 210. Conferência pela tela com o fornecedor real (02/01/2027, 01:10)
+
+- **Descrever processo**: a descrição da entrada 209, repetida depois da correção, ficou pronta em 63,6 s, foi aplicada ao rascunho com os responsáveis escolhidos e salva no servidor.
+- **Ajudar a preencher**: numa tarefa aberta, o modelo citou o trecho usado ("Comprar monitores") e disse que faltava o motivo da compra, sem inventar um texto. A tarefa não foi concluída.
+- **Sem chamada ao modelo**: "Explicar caminho" só lê o registro, e "Propor ajuste no processo" leva à edição da regra, já conferida na entrada 207.
+- **Gasto do espaço em janeiro**: US$ 0,256641, à parte do livro-caixa da avaliação.
+- **502 na primeira visita**: cada função fria leva mais de 10 s para subir quando várias partem juntas, e o BFF desiste em 10 s. Escolhido aquecer as telas antes do piloto, com um roteiro de navegador; a alternativa, aumentar o limite do BFF, mudaria o produto por causa do ambiente local.
+
+### 211. Autorização do piloto, passo 7.1 (02/01/2027, 08:25)
+
+- **Opções apresentadas**: 1) só dados fictícios, com a Anthropic e teto de US$ 10 no mês; perde: não prova o uso com dado real; 2) também dados reais; perde: o que for enviado fica sujeito à retenção do fornecedor.
+- **Decisão do mantenedor**: 1. A descrição e o desenho do processo, os campos da tarefa e o cartão podem ir à Anthropic, com dado fictício.
+
+### 212. O piloto parou para corrigir a assistência (02/01/2027, 09:07)
+
+- **Achados do mantenedor no piloto**: a assistência não aceita instrução para mudar um processo que já existe; a recusa não encerra com o motivo; a proposta preenchida não segue para o e-mail ao cliente; e "Papel responsável" é texto livre, ao lado de "Responsável", que já é seleção. No rascunho dele, os dois campos diziam pessoas diferentes em dois blocos.
+- **Causa no código**: "Descrever processo" só cria processo novo; `OperationType` não tem operação de mudar, religar nem remover, e a instrução comum proíbe; não há operação para o desfecho do Fim; e o modelo não conhece as atividades automáticas, embora `email.send` exista.
+- **Opções apresentadas**: 1) os seis itens, com a assistência no editor de processos (recomendada); 2) os seis, com a assistência em todas as telas; perde: escopo bem maior e sem definição por tela; 3) nada agora; perde: o piloto não prova a assistência no caso real.
+- **Decisão do mantenedor**: pausar o piloto, criar as issues corretivas na milestone 35 e executar. Ele não citou o número da opção; o alcance seguido é o da 1, a recomendada.
+- **Issues**: quatro, por causa: mudar o processo aberto; desfecho e motivo da recusa; envio de e-mail; papel como lista. Um PR só, porque as três primeiras mudam o mesmo contrato de operação e uma esteira por issue repetiria a verificação.
+
+### 213. As correções são genéricas, sem o exemplo do piloto (02/01/2027, 09:09)
+
+- **Decisão do mantenedor**: não implementar o fluxo do exemplo; as issues corretivas permitem criar um fluxo como o que ele tentou, "nada de especificidades".
+- **Erro meu**: a #393 falava do motivo da recusa e a #394 só do envio de e-mail, os dois casos do exemplo.
+- **Desfeito**: os dois textos e títulos foram reescritos. A #393 passa a ser o desfecho de qualquer Fim e os campos de qualquer etapa; a #394, qualquer atividade do catálogo, com as entradas pelo esquema dela. Nenhum código tinha sido escrito.
+- **Ficaram como estavam**: a #392 e a #395, que já eram gerais.
+- **Regra para o código**: nenhum nome de atividade, texto ou caso de um processo específico na assistência; os testes usam assuntos diferentes.
+
+### 214. Issue criada errada é removida ou reescrita, nunca arquivada (02/01/2027, 09:11)
+
+- **Decisão do mantenedor**: "pode remover do projeto issues que não deveriam ter sido criadas", "NÃO QUERO ISSUES ARQUIVADA", "DEVE SER SER REMOVIDAS OU REESCRITAS".
+- **Conferido**: o Project tem 394 itens, nenhum arquivado e nenhum rascunho; não há issue fechada como não planejada nem como duplicada.
+- **Escolhida**: reescrever a #393 e a #394, já feito na entrada 213, e não remover nenhuma.
+- **Por quê**: as duas continuam necessárias depois de genéricas; a #392 e a #395 já valiam para qualquer processo.
+
+### 215. Desenho da instrução sobre o processo aberto, #392 a #394 (02/01/2027)
+
+Escolhas feitas pelo caminho recomendado ao escrever o núcleo, registradas juntas aqui depois do código; o certo era uma por uma, antes.
+
+- **Intenção**. Opções: reaproveitar `describeProcess` (menos código, mas quem descreve um processo novo ganharia remover e religar); criar `changeProcess` (uma intenção a mais). **Escolhida**: `changeProcess`. **Por quê**: remover e religar só existem quando a pessoa pede uma mudança, e a medida separa os dois usos.
+- **Religar e remover**. Opções: deduzir do conjunto da proposta; operações explícitas `reconnect`, `disconnect`, `removeStep` e `renameStep`. **Escolhida**: explícitas. **Por quê**: a pessoa vê cada perda antes de aplicar.
+- **Contrato da operação**. Opções: campos novos para desfecho e atividade; reusar `value`, `key` e `label`. **Escolhida**: reusar. **Por quê**: as propostas já guardadas continuam legíveis.
+- **Dado de etapa anterior numa entrada**. Opções: expressão CEL escrita pelo modelo; citação `{{etapa.dado}}` no texto. **Escolhida**: a citação. **Por quê**: o servidor confere a etapa, o dado e o tipo, e o modelo não escreve expressão.
+- **Origem do catálogo**. Opções: cópia no `assistance`; consulta ao `process` com o token de quem pede. **Escolhida**: a consulta, feita uma vez, no pedido. **Por quê**: atividade nova aparece sem mudar o código, e a permissão é a da pessoa.
+- **Atividade guiada por uma operação do contrato**. Opções: deixar o modelo preencher; criar o bloco sem as entradas e dizer isso. **Escolhida**: sem as entradas. **Por quê**: elas dependem da conexão, que só a pessoa escolhe.
+- **Bloco removido cujo dado uma condição lê**. Opções: só avisar; recusar a proposta. **Escolhida**: recusar. **Por quê**: o rascunho ficaria com erro causado pela assistência, que é a queixa de origem.
+- **Catálogo que não responde**. Opções: seguir sem atividades; recusar o pedido. **Escolhida**: recusar. **Por quê**: seguir faria a assistência dizer que não há atividade quando há.
+
+### 216. Ordem das operações e limite de entradas (02/01/2027)
+
+- **Achado**: os testes novos mostraram dois defeitos meus. A proposta se aplica na ordem de `OperationType`, e as operações novas estavam no fim: a ligação nova era recusada porque a antiga ainda ocupava a saída. E tirar um bloco do meio era recusado quando o seguinte aceita uma entrada só.
+- **Opções**: afrouxar a conferência; pôr soltar, religar e remover antes de ligar, e conferir o limite de entradas no desenho pronto. **Escolhida**: a segunda. **Por quê**: o desenho final continua conferido, e só nos blocos religados, para um rascunho já errado poder ser corrigido.
+
+### 217. Medida por ferramenta (02/01/2027)
+
+- **Opções**: acrescentar a ferramenta à medida `PartsRejected`; medida nova `PartsByTool` com ferramenta e resultado. **Escolhida**: a nova, com um gráfico no painel da assistência. **Por quê**: a antiga não conta o que foi aceito, e mudar as dimensões dela quebraria o gráfico atual.
+
+### 218. Papel do responsável em seleção, #395 (02/01/2027)
+
+- **Origem**: retorno do agente, com as opções de cada escolha, em `GH-275-levantamento/retornos/papel-395.md`.
+- **Aceitas**: a seleção grava o nome do papel, como hoje; há a opção "Sem papel"; o valor que o espaço não tem continua escolhido, com o aviso "não encontrado no espaço"; sem a lista, o campo fica desabilitado e mostra o valor gravado.
+- **Conferido**: os comandos que ele rodou, sem Gradle, commit nem envio.
+
+### 219. Chave do dado ao renomear ou remover um bloco (02/01/2027)
+
+- **Achado**: sem chave escrita, a chave sai do nome do bloco. Trocar o nome, ou tirar um de dois blocos com o mesmo nome, mudaria a chave e quebraria as condições em silêncio. No serviço isso não acontece, porque o recorte do desenho já leva a chave escrita (`SharedDesign.reduced`).
+- **Opções**: recusar a troca de nome de bloco lido; reescrever as expressões; gravar no bloco a chave que ele já tinha. **Escolhida**: a última, no painel. **Por quê**: nada do que a pessoa escreveu muda, e só recebe a chave o bloco que a perderia.
+
+### 220. A assistência no editor, #392 a #394 (02/01/2027)
+
+- **Onde abre. Opções**: mais um item no menu do processo, como "Descrever processo"; um botão na barra do editor. **Escolhida**: o botão "Assistência" na barra, para quem pode alterar o processo e com a chave do espaço ligada. **Por quê**: fica à vista o tempo todo, com o processo aberto.
+- **Como se mostra. Opções**: tela nova; a gaveta da descrição com um segundo modo. **Escolhida**: a segunda. **Por quê**: o pedido, a prévia, as perguntas, a proposta obsoleta e o aplicar já existem e estão testados. No modo novo, as propriedades do bloco continuam abaixo enquanto não há prévia, aplicar ou descartar não fecha a gaveta, e a falha devolve o texto para ajuste.
+- **O que é destacado**: bloco removido abre a lista de mudanças, com a marca "Removido"; o que ficou de fora e a conexão a escolher aparecem antes do botão de aplicar.
+- **Medida de abandono. Opções**: usar `create_process`; ação própria. **Escolhida**: `instruct_process`, no painel e na lista do BFF. **Por quê**: misturar as duas esconderia quantas instruções são abandonadas.
+
+### 221. Quando a lista de papéis é lida (02/01/2027)
+
+- **Achado**: um teste antigo exigia que os papéis do espaço só fossem lidos quando a pessoa escolhesse "papel" como responsável. Com a seleção da #395, a tarefa humana já abre mostrando a lista.
+- **Opções**: ler a lista só quando a pessoa abre a seleção; lê-la ao abrir as propriedades da tarefa. **Escolhida**: a segunda, com o teste ajustado para ela. **Por quê**: o valor antigo que o espaço não tem precisa ser apontado assim que a tarefa aparece, e a leitura continua não acontecendo para os outros blocos.
