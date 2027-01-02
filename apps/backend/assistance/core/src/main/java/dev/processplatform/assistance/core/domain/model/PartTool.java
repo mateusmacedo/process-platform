@@ -134,6 +134,8 @@ public final class PartTool {
     if (operation != null) {
       typed.put(TYPE, operation.value());
     }
+    ProposalContract.operation().properties()
+        .forEach((name, shape) -> typed.putIfAbsent(name, shape.blank()));
     ProposedOperation proposed = contentWith(OPERATIONS, List.of(typed))
         .operations().get(0);
     return part(proposed, null, "", null, proposed.source());
@@ -201,16 +203,18 @@ public final class PartTool {
         new OutputShape.ObjectOf("O entendimento", fields));
   }
 
+  // WHY: campo vazio também é texto gerado, e pedir os do contrato inteiro em
+  // cada chamada fazia um desenho comum passar do limite de saída da volta.
   private static PartTool operationTool(OperationType type) {
     OutputShape.ObjectOf operation = ProposalContract.operation();
     Map<String, OutputShape> fields = new LinkedHashMap<>(
         operation.properties());
-    fields.remove(TYPE);
+    fields.keySet().removeIf(field -> !type.uses(field));
     String name = type.value().replaceAll("([A-Z])", "_$1")
         .toLowerCase(Locale.ROOT);
     return new PartTool(name,
         "Propõe a operação " + type.value() + " no desenho",
         PartKind.OPERATION, type,
-        new OutputShape.ObjectOf(operation.description(), fields));
+        new OutputShape.ObjectOf("Uma mudança no desenho", fields));
   }
 }
