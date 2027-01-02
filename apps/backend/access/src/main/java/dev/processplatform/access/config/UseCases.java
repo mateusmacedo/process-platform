@@ -65,9 +65,10 @@ import dev.processplatform.agent.profiles.domain.port.out.AgentProfiles;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.rest.errors.RefusalCounter;
 
-import io.quarkus.runtime.Startup;
+import io.quarkus.runtime.StartupEvent;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
 
@@ -337,10 +338,14 @@ public class UseCases {
     return new ReactivatePerson(identities, people, receipts);
   }
 
-  // WHY: a criação na partida faz um catálogo de perfis quebrado impedir o
+  // WHY: a leitura na partida faz um catálogo de perfis quebrado impedir o
   // serviço de subir, em vez de falhar no primeiro pedido.
+  void readAgentProfiles(@Observes StartupEvent event,
+      AgentProfiles profiles) {
+    profiles.all();
+  }
+
   @Produces
-  @Startup
   @ApplicationScoped
   AgentProfiles agentProfiles() {
     return new ClasspathAgentProfiles();
