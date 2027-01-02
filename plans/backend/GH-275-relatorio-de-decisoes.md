@@ -1727,3 +1727,9 @@ Escolhas feitas pelo caminho recomendado ao escrever o núcleo, registradas junt
 
 - **Achado**: um teste antigo exigia que os papéis do espaço só fossem lidos quando a pessoa escolhesse "papel" como responsável. Com a seleção da #395, a tarefa humana já abre mostrando a lista.
 - **Opções**: ler a lista só quando a pessoa abre a seleção; lê-la ao abrir as propriedades da tarefa. **Escolhida**: a segunda, com o teste ajustado para ela. **Por quê**: o valor antigo que o espaço não tem precisa ser apontado assim que a tarefa aparece, e a leitura continua não acontecendo para os outros blocos.
+
+### 222. O fluxo do piloto montado no ambiente, depois do merge (02/01/2027, 10:11)
+
+- **Decisão do mantenedor**: "depois que terminar as correções, reproduzir o fluxo que estava tentando criar, deixar disponivel no ambiente para que eu possa simular e validar".
+- **Como. Opções**: alterar o rascunho dele; criar um processo novo no mesmo espaço. **Escolhida**: o processo novo. **Por quê**: o rascunho é dele e mostra o defeito que originou as correções. O fluxo é dado do ambiente, e não código, como mandou a decisão 213.
+- **Ambiente**: fica ligado depois da montagem, para ele usar.
