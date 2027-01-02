@@ -207,9 +207,10 @@ describe('assistência no processo aberto', () => {
     finish(screen);
     await reveal(2);
 
-    await until(() =>
+    const missing = await until(() =>
       body().getByText('Conexão a escolher no editor: Publicar no mural.'),
     );
+    expect(missing).toBeTruthy();
   });
 
   it('volta como assistência depois de recarregar a página', async () => {

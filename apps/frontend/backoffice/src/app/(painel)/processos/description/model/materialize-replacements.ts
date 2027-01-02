@@ -89,7 +89,7 @@ interface KeptKeys {
  */
 function keepStepKeys({ assembly, before }: KeptKeys): void {
   const after = stepKeys({ nodes: assembly.nodes, edges: assembly.edges });
-  for (const node of [...assembly.nodes]) {
+  for (const node of assembly.nodes) {
     const key = before.get(node.id);
     if (key !== undefined && key !== after.get(node.id)) {
       replaceNode({ assembly, node: { ...node, data: { ...node.data, key } } });

@@ -6,8 +6,14 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 import { AdjustmentNotice } from './adjustment-notice';
 import { AssistedRuleSessionProvider } from './assisted-rule/assisted-rule-scope';
 import type { BlockCatalog } from './block-catalog';
-import { createDescriptionSession } from './description/description-session';
-import { useResumableDescription } from './description/use-resumable-description';
+import {
+  createDescriptionSession,
+  type DescriptionMode,
+} from './description/description-session';
+import {
+  type ResumedRequest,
+  useResumableDescription,
+} from './description/use-resumable-description';
 import type { OpenedReady } from './load-opened-process';
 import type { Graph } from './model/blocks';
 import { readAdjustmentRequest } from './process-address';
@@ -35,6 +41,11 @@ interface ReadyEditorProps {
   readonly onDescriptionClose?: () => void;
   /** A pessoa pode pedir mudanças ao processo aberto. */
   readonly canInstruct?: boolean;
+}
+
+/** O modo do pedido retomado, que era sempre de descrição antes de a guarda o dizer; sem pedido, a instrução. */
+function modeOf(request: ResumedRequest | null): DescriptionMode {
+  return request === null ? 'instruct' : (request.mode ?? 'describe');
 }
 
 /** O editor do processo aberto, remontado a cada troca de processo e a cada rascunho substituído por uma versão. */
@@ -104,10 +115,7 @@ export function ReadyEditor({
   const description =
     describing || resumable.request || instructs
       ? createDescriptionSession({
-          mode: describing
-            ? 'describe'
-            : (resumable.request?.mode ??
-              (resumable.request ? 'describe' : 'instruct')),
+          mode: describing ? 'describe' : modeOf(resumable.request),
           api: source.api,
           workspaceId: source.workspaceId,
           processId: active.id,
