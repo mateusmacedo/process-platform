@@ -51,6 +51,7 @@ import dev.processplatform.inference.domain.model.OutputShape.Flag;
 import dev.processplatform.inference.domain.model.OutputShape.ListOf;
 import dev.processplatform.inference.domain.model.OutputShape.ObjectOf;
 import dev.processplatform.inference.domain.model.OutputShape.Text;
+import dev.processplatform.process.graph.domain.model.NodeField;
 
 /**
  * O contrato da sugestão com o modelo: a forma que cada fornecedor tem de
@@ -184,13 +185,20 @@ final class ProposalContract {
         "O que a operação faz: addStep cria um bloco; insertStep cria um "
             + "bloco no meio de uma ligação; addBranch cria um ramo numa "
             + "decisão; addField cria um campo no formulário de uma tarefa "
-            + "humana, e nunca no Início nem no Fim; connect liga "
+            + "humana ou de uma aprovação, e nunca em outro bloco; connect "
+            + "liga "
             + "dois blocos; setBranchComparison escreve a condição de um "
             + "ramo; setDefaultBranch marca, por nodeId e branchId, o ramo "
             + "seguido quando nenhuma condição vale; "
             + "setFieldRule diz quando um campo aparece e se é "
             + "obrigatório; setAssignee diz quem responde pelo bloco; "
-            + "setDeadline define o prazo de um bloco",
+            + "setDeadline define o prazo de um bloco; "
+            + "setOutcome diz como o processo termina num Fim; "
+            + "setActivity escolhe, em activities, a ação que uma tarefa "
+            + "automatizada executa; setActivityInput preenche uma entrada "
+            + "dessa ação; renameStep troca o nome de um bloco; reconnect "
+            + "leva uma ligação a outro destino; disconnect remove uma "
+            + "ligação; removeStep remove um bloco e as ligações dele",
         OperationType.codes()));
     fields.put(ID, new Text(
         "Identificador novo, inventado por você, do bloco, ramo ou campo que "
@@ -203,15 +211,19 @@ final class ProposalContract {
             + "na convergência, "
             + "approved ou rejected na aprovação e o identificador do ramo na "
             + "decisão"));
-    fields.put(TARGET_ID, new Text("Em connect, o bloco de destino"));
+    fields.put(TARGET_ID, new Text(
+        "Em connect e em reconnect, o bloco de destino"));
     fields.put(EDGE_ID, new Text("Em insertStep, a ligação que recebe o "
-        + "bloco novo"));
+        + "bloco novo; em reconnect e disconnect, a ligação que muda"));
     fields.put(BRANCH_ID, new Text("Em setBranchComparison, o ramo"));
     fields.put(FIELD_ID, new Text("Em setFieldRule, o campo"));
     fields.put(KIND, new Choice(
         "O tipo do bloco criado; vazio nas outras operações",
         orBlank(StepBlocks.kindCodes())));
-    fields.put(LABEL, new Text("O nome do bloco, ramo ou campo criado"));
+    fields.put(LABEL, new Text(
+        "O nome do bloco, ramo ou campo criado; em renameStep, o nome novo; "
+            + "em setOutcome, o nome do desfecho quando value é other, e "
+            + "vazio nos outros"));
     fields.put(SOURCE, new Text(
         "O trecho do texto da pessoa que originou a operação, copiado como "
             + "está"));
@@ -220,7 +232,7 @@ final class ProposalContract {
         orBlank(StepBlocks.FIELD_TYPES)));
     fields.put(KEY, new Text(
         "A chave do campo criado: minúsculas sem acento, com _ no lugar do "
-            + "espaço"));
+            + "espaço; em setActivityInput, a chave da entrada"));
     fields.put(REQUIRED, new Flag(
         "Em addField e setFieldRule, se o preenchimento é obrigatório"));
     fields.put(OPTIONS, new ListOf("As opções do campo do tipo choice",
@@ -239,7 +251,11 @@ final class ProposalContract {
             + "vier por extenso (dois mil vira 2.000), data como 2026-12-31, "
             + "true ou false na caixa de marcar e a opção como está escrita; "
             + "em setDeadline, quantidade inteira e unidade em inglês, como "
-            + "2 days (minutes, hours, days ou weeks)"));
+            + "2 days (minutes, hours, days ou weeks); em setOutcome, "
+            + String.join(", ", NodeField.OUTCOME.options())
+            + "; em setActivity, o activity da ação; em setActivityInput, o "
+            + "texto da entrada, com cada dado de bloco anterior citado como "
+            + "{{nodeId.dataKey}}"));
     fields.put(ASSIGNEE, new Text(
         "Em setAssignee, a pessoa ou o grupo como o texto diz"));
     return new ObjectOf(

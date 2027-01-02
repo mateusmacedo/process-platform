@@ -42,6 +42,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
   private static final String FIELD_ID = "fieldId";
   private static final String FIRST_PART = "SuggestionFirstPartMillis";
   private static final String PARTS_REJECTED = "PartsRejected";
+  private static final String PARTS_BY_TOOL = "PartsByTool";
 
   private final AnswerLimits limits;
   private final Clock clock;
@@ -81,7 +82,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
   private List<InferenceTool> readingsOf(Suggestion attempted,
       SuggestionProgress progress) {
     return switch (attempted.intent()) {
-      case DESCRIBE_PROCESS -> attempted.base().hasProcess()
+      case DESCRIBE_PROCESS, CHANGE_PROCESS -> attempted.base().hasProcess()
           ? List.of(readStep(attempted, progress, "read_step"),
               listDataBefore(attempted, progress))
           : List.of();
@@ -150,10 +151,12 @@ public final class ObservedSuggestionTools implements SuggestionTools {
       Map<String, Object> arguments) {
     return new DeliverPart(progress, limits, clock, dialect)
         .execute(new DeliverPart.Command(attempted, part.partOf(arguments)))
-        .invoke(this::measure);
+        .invoke(result -> measure(part.definition().name(), result));
   }
 
-  private void measure(ToolResult result) {
+  private void measure(String tool, ToolResult result) {
+    metrics.count(PARTS_BY_TOOL, 1, Map.of("Tool", tool, "Result",
+        result.refused() ? "refused" : "accepted"));
     if (result.refused()) {
       metrics.count(PARTS_REJECTED, 1,
           Map.of("Reason", String.valueOf(result.value().get("code"))));

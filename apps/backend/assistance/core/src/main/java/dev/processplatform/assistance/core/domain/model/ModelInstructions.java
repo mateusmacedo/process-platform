@@ -32,7 +32,7 @@ final class ModelInstructions {
       Não compare dado de um bloco com repeats: ele deixa uma lista.
       Quando faltar uma informação para decidir, não suponha: entregue a \
       pergunta.
-      Não remova nem religue o que existe. Só abra um caminho que contorne \
+      Não mexa no que a pessoa não citou. Só abra um caminho que contorne \
       uma aprovação quando o texto da pessoa pedir.
       """;
 
@@ -52,6 +52,33 @@ final class ModelInstructions {
       aprovação ou de uma espera, defina-o com setDeadline, com quantidade \
       inteira e unidade (minutes, hours, days ou weeks). Não entregue \
       exemplos.
+      """;
+
+  private static final String CHANGE_PROCESS = """
+      A pessoa descreveu uma mudança no processo que está aberto. Leia os \
+      blocos citados e proponha só o que o pedido muda, com o trecho que originou \
+      cada mudança. Mude o que existe em vez de criar outro igual: renameStep \
+      troca o nome, reconnect leva uma ligação a outro destino, disconnect \
+      remove uma ligação e removeStep remove um bloco e as ligações dele. Ao \
+      remover um bloco, religue antes o caminho que passava por ele e \
+      reescreva a condição que lê um dado dele. Não remova nem contorne uma \
+      aprovação. O Início não tem formulário. Quando o pedido servir a mais \
+      de um bloco, pergunte qual. Na decisão com condição, todo ramo leva a \
+      condição dele, ou o setDefaultBranch no ramo seguido quando nenhuma \
+      vale. Não entregue exemplos.
+      """;
+
+  private static final String STEP_CONTENTS = """
+      O que a pessoa disser que uma etapa precisa registrar vira campo da \
+      tarefa humana ou da aprovação em que isso acontece. Em cada Fim, diga \
+      com setOutcome como o processo termina; sem isso no texto, pergunte. \
+      A ação que o sistema faz sozinho é uma tarefa automatizada \
+      (automated-task): escolha em activities a que serve, com setActivity, e \
+      preencha com setActivityInput cada entrada obrigatória. A que tem \
+      guided verdadeiro não leva entradas: a pessoa as escolhe no editor, e \
+      isso vai em limitations. Sem uma atividade que sirva, não crie a \
+      tarefa e diga em limitations o que ficou de fora. A pessoa escolhe a \
+      conexão no editor: nunca a peça nem a suponha.
       """;
 
   private static final String EDIT_BRANCH = """
@@ -98,7 +125,8 @@ final class ModelInstructions {
 
   static String of(SuggestionIntent intent) {
     return ALWAYS + switch (intent) {
-      case DESCRIBE_PROCESS -> DESCRIBE_PROCESS;
+      case DESCRIBE_PROCESS -> DESCRIBE_PROCESS + STEP_CONTENTS;
+      case CHANGE_PROCESS -> CHANGE_PROCESS + STEP_CONTENTS;
       case EDIT_BRANCH -> EDIT_BRANCH;
       case EDIT_FIELD -> EDIT_FIELD;
       case EDIT_DEADLINE -> EDIT_DEADLINE;

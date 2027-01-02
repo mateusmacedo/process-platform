@@ -10,6 +10,7 @@ import jakarta.enterprise.inject.Produces;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import dev.processplatform.assistance.core.application.service.ExplainPath;
+import dev.processplatform.assistance.core.domain.port.out.ActivityCatalog;
 import dev.processplatform.assistance.core.domain.port.out.ExplainedCards;
 import dev.processplatform.assistance.core.domain.port.out.ExplainedRuns;
 import dev.processplatform.assistance.core.domain.port.out.ExplainedTasks;
@@ -89,8 +90,8 @@ public class UseCases {
 
   @Produces
   RequestSuggestion.Materials suggestionMaterials(ProcessDrafts drafts,
-      FillTasks tasks, FillCards cards) {
-    return new RequestSuggestion.Materials(drafts, tasks, cards);
+      FillTasks tasks, FillCards cards, ActivityCatalog activities) {
+    return new RequestSuggestion.Materials(drafts, tasks, cards, activities);
   }
 
   @Produces

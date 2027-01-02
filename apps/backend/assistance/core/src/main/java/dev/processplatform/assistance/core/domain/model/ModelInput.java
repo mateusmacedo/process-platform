@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -37,6 +38,10 @@ final class ModelInput {
     input.put(ContractFields.SELECTION, selectionOf(selection));
     input.put(ContractFields.DESIGN, designOf(material.design(),
         intent == SuggestionIntent.EDIT_FIELD));
+    if (intent.allows(OperationType.SET_ACTIVITY)) {
+      input.put(ContractFields.ACTIVITIES, material.activities().stream()
+          .<Object>map(CatalogActivity::toValues).toList());
+    }
     return input;
   }
 
@@ -156,6 +161,14 @@ final class ModelInput {
     putText(step, ContractFields.DEFAULT_BRANCH_ID,
         node.data().text(NodeField.DEFAULT_BRANCH_ID));
     putList(step, ContractFields.FIELDS, fieldsOf(node, withRules));
+    putText(step, ContractFields.OUTCOME,
+        node.data().text(NodeField.OUTCOME));
+    putText(step, ContractFields.OUTCOME_LABEL,
+        node.data().text(NodeField.OUTCOME_LABEL));
+    putText(step, ContractFields.ACTIVITY,
+        node.data().text(NodeField.ACTIVITY_TYPE));
+    putList(step, ContractFields.FILLED_INPUTS, node.data().inputMappings()
+        .stream().<Object>map(DataMapping::key).toList());
     if (RepeatedSteps.isRepeated(node)) {
       step.put(ContractFields.REPEATS, true);
     }

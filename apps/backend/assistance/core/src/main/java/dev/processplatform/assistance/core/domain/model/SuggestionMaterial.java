@@ -16,10 +16,12 @@ import dev.processplatform.process.graph.domain.model.Graph;
  *          o campo a preencher, só no {@code fillField}
  * @param omitted
  *          quantos dados ficaram de fora, só no {@code fillField}
+ * @param activities
+ *          as atividades automáticas do catálogo, só no pedido que desenha
  */
 public record SuggestionMaterial(String text, List<GivenAnswer> answers,
     Graph design, List<FillSource> sources, Optional<FillTarget> target,
-    int omitted) {
+    int omitted, List<CatalogActivity> activities) {
 
   public SuggestionMaterial {
     Objects.requireNonNull(text, "text");
@@ -27,6 +29,19 @@ public record SuggestionMaterial(String text, List<GivenAnswer> answers,
     answers = List.copyOf(answers);
     sources = List.copyOf(sources);
     Objects.requireNonNull(target, "target");
+    activities = List.copyOf(activities);
+  }
+
+  public SuggestionMaterial(String text, List<GivenAnswer> answers,
+      Graph design, List<FillSource> sources, Optional<FillTarget> target,
+      int omitted) {
+    this(text, answers, design, sources, target, omitted, List.of());
+  }
+
+  /** O material do pedido que desenha, com o catálogo de atividades. */
+  public SuggestionMaterial(String text, List<GivenAnswer> answers,
+      Graph design, List<CatalogActivity> activities) {
+    this(text, answers, design, List.of(), Optional.empty(), 0, activities);
   }
 
   public SuggestionMaterial(String text, List<GivenAnswer> answers,

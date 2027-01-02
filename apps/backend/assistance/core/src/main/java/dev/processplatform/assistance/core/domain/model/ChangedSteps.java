@@ -28,7 +28,9 @@ final class ChangedSteps {
       OperationType.ADD_BRANCH, OperationType.ADD_FIELD,
       OperationType.SET_BRANCH_COMPARISON, OperationType.SET_FIELD_RULE,
       OperationType.SET_DEFAULT_BRANCH, OperationType.SET_ASSIGNEE,
-      OperationType.SET_DEADLINE);
+      OperationType.SET_DEADLINE, OperationType.SET_OUTCOME,
+      OperationType.SET_ACTIVITY, OperationType.SET_ACTIVITY_INPUT,
+      OperationType.RENAME_STEP);
 
   private ChangedSteps() {
   }
