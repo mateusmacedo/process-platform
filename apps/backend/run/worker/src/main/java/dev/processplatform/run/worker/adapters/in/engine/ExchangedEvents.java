@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 
@@ -22,8 +23,9 @@ import io.temporal.workflow.Workflow;
  * bordas ({@link BoundaryClocks}) e os das etapas que esperam o tempo
  * ({@link StepClocks}), quem cancela a atividade que uma borda
  * interrompe ({@link InterruptedActivities}), quem encerra o nível de um Fim de
- * término ({@link Terminations}) e quem recomeça o histórico
- * ({@link HistoryRenewal}).
+ * término ({@link Terminations}), quem recomeça o histórico
+ * ({@link HistoryRenewal}) e o arquivo das entregas aplicadas
+ * ({@link DeliveryArchive}).
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -49,10 +51,13 @@ final class ExchangedEvents {
   private final InterruptedActivities interrupted;
   private final Terminations terminations;
   private final HistoryRenewal renewal;
+  private final DeliveryArchive archive;
   private String runId;
   private String operation;
 
-  ExchangedEvents(Logger log) {
+  ExchangedEvents(Logger log, Set<String> milestoneAnswers,
+      Set<String> capacityExpiries, Set<String> broadcasts,
+      Set<String> requests) {
     this.log = log;
     this.messages = new MessageExchange(log, measures);
     this.clocks = new BoundaryClocks(log);
@@ -60,6 +65,13 @@ final class ExchangedEvents {
     this.interrupted = new InterruptedActivities(log);
     this.terminations = new Terminations(log);
     this.renewal = new HistoryRenewal(log, messages, clocks, escalations);
+    this.archive = new DeliveryArchive(log, measures, milestoneAnswers,
+        capacityExpiries, broadcasts, requests, messages.answered());
+  }
+
+  /** O arquivo das entregas que a execução já aplicou. */
+  DeliveryArchive archive() {
+    return archive;
   }
 
   /**

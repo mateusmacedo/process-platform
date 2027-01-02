@@ -441,10 +441,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Set<String> undone = new HashSet<>();
   private final Set<String> broadcasts = new LinkedHashSet<>();
   private final Set<String> requests = new LinkedHashSet<>();
-  private final ExchangedEvents events = new ExchangedEvents(log);
-  private final DeliveryArchive archive = new DeliveryArchive(log,
-      new WorkflowMeasures(), answered, expiries, broadcasts, requests,
-      events.messages().answered());
+  private final ExchangedEvents events = new ExchangedEvents(log, answered,
+      expiries, broadcasts, requests);
 
   private RunInput input;
   private String operation;
@@ -580,7 +578,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     events.identify(input);
     openIncidents.identify(input);
     this.calls = new RunActivityCalls(input);
-    archive.identify(operation, calls);
+    events.archive().identify(operation, calls);
     restoreApplied();
     try {
       if (!started()) {
@@ -597,7 +595,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       }
       abandonParked();
       events.terminations().awaitChildren();
-      archive.awaitConsultations();
+      events.archive().awaitConsultations();
       answerPending();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
@@ -614,7 +612,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         compensate();
         calls.close(EngineResult.CANCELLED, events.terminations().reason());
         events.terminations().awaitChildren();
-        archive.awaitConsultations();
+        events.archive().awaitConsultations();
         answerPending();
       }).run();
       throw interrupted;
@@ -671,11 +669,11 @@ public class InterpreterWorkflow implements RunWorkflow {
     boolean unchecked = awaitsCarriedState();
     awaitCarriedState();
     if (receivedBefore(request) || !requests.add(request)
-        || archive.hasRequest(request)) {
+        || events.archive().hasRequest(request)) {
       events.renewal().repeated(request);
       return false;
     }
-    if (unchecked || archive.hasOlder()) {
+    if (unchecked || events.archive().hasOlder()) {
       try {
         check.run();
       } catch (ApplicationFailure refused) {
@@ -693,7 +691,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private boolean checkedLater(String request) {
     return awaitsCarriedState() || receivedBefore(request)
-        || archive.hasOlder();
+        || events.archive().hasOlder();
   }
 
   /**
@@ -817,7 +815,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateMessage(AddressedMessage message) {
-    if (!awaitsCarriedState() && !archive.hasOlder()
+    if (!awaitsCarriedState() && !events.archive().hasOlder()
         && !events.messages().knows(message)) {
       rehearsed(message);
     }
@@ -843,11 +841,11 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** Traz do arquivo a resposta da mensagem que a memória não tem. */
   private void recallFromArchive(AddressedMessage message) {
     String key = message.deliveryKey();
-    archive.awaitMessage(key);
+    events.archive().awaitMessage(key);
     if (events.messages().knows(message)) {
       return;
     }
-    MessageVerdict.Accepted verdict = archive.messageVerdict(key);
+    MessageVerdict.Accepted verdict = events.archive().messageVerdict(key);
     if (verdict != null) {
       events.messages().remember(message, verdict);
     }
@@ -989,7 +987,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   public void capacityWaitExpired(CapacityExpiryInput expiry) {
     awaitCarriedState();
     if (!expiries.add(expiry.eventId())
-        || archive.hasCapacityExpiry(expiry.eventId())) {
+        || events.archive().hasCapacityExpiry(expiry.eventId())) {
       events.discard(expiry, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1000,7 +998,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   public void milestoneAnswered(MilestoneAnswer answer) {
     awaitCarriedState();
     if (!answered.add(answer.eventId())
-        || archive.hasMilestoneAnswer(answer.eventId())) {
+        || events.archive().hasMilestoneAnswer(answer.eventId())) {
       events.discard(answer, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1069,7 +1067,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   public void signalBroadcast(SignalBroadcast broadcast) {
     awaitCarriedState();
     if (!broadcasts.add(broadcast.deliveryId())
-        || archive.hasSignalBroadcast(broadcast.deliveryId())) {
+        || events.archive().hasSignalBroadcast(broadcast.deliveryId())) {
       events.discard(broadcast, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1178,7 +1176,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       expiries.addAll(carried.applied().expiries());
       broadcasts.addAll(carried.applied().broadcasts());
       requests.addAll(carried.applied().requests());
-      archive.restore(carried.applied().archived());
+      events.archive().restore(carried.applied().archived());
       events.adHoc().restore(carried.adHoc());
     });
   }
@@ -1232,8 +1230,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     String limitIncident = openIncidents.onHistoryLimit();
     if (limitIncident == null) {
-      if (archive.isDue()) {
-        archive.archiveOldest();
+      if (events.archive().isDue()) {
+        events.archive().archiveOldest();
         renewHistory();
         return;
       }
@@ -1314,7 +1312,7 @@ public class InterpreterWorkflow implements RunWorkflow {
           .counted(milestones, releases, receptions, boundaryExpiries, calls,
               state)
           .applied(answered, expiries, broadcasts).received(requests)
-          .archived(archive.hasOlder()).stopped(openIncidents)
+          .archived(events.archive().hasOlder()).stopped(openIncidents)
           .asked(events.adHoc());
       dispatched.values().forEach(sent -> draft.waits(sent.step().token(),
           sent.kind().name(), sent.dueAt(),
