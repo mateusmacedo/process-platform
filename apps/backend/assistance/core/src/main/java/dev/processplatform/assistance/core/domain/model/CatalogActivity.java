@@ -26,7 +26,7 @@ public record CatalogActivity(String ref, String title, String description,
   /** O tipo de entrada que só se preenche no editor: objeto ou lista. */
   public static final String STRUCTURED = "structured";
 
-  private static final String GUIDED = "guided";
+  private static final String GUIDED_KEY = "guided";
 
   public CatalogActivity {
     Objects.requireNonNull(ref, "ref");
@@ -89,7 +89,7 @@ public record CatalogActivity(String ref, String title, String description,
     values.put(ContractFields.ACTIVITY, ref);
     values.put(ContractFields.LABEL, title);
     values.put(ContractFields.DESCRIPTION, description);
-    values.put(GUIDED, guided);
+    values.put(GUIDED_KEY, guided);
     values.put(ContractFields.INPUTS,
         inputs.stream().<Object>map(Input::toValues).toList());
     return values;
@@ -103,6 +103,7 @@ public record CatalogActivity(String ref, String title, String description,
     }
     return new CatalogActivity(values.text(ContractFields.ACTIVITY),
         values.text(ContractFields.LABEL),
-        values.text(ContractFields.DESCRIPTION), values.flag(GUIDED), inputs);
+        values.text(ContractFields.DESCRIPTION), values.flag(GUIDED_KEY),
+        inputs);
   }
 }

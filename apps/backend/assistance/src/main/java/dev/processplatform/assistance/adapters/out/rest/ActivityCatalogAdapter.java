@@ -28,8 +28,9 @@ import jakarta.ws.rs.WebApplicationException;
 public class ActivityCatalogAdapter implements ActivityCatalog {
 
   private static final int FORBIDDEN = 403;
+  private static final String NUMBER = "number";
   private static final Map<String, String> FIELD_TYPES = Map.of("string",
-      "text", "number", "number", "integer", "number", "boolean", "checkbox");
+      "text", NUMBER, NUMBER, "integer", NUMBER, "boolean", "checkbox");
 
   private final ProcessClient client;
   private final JsonWebToken token;
