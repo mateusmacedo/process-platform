@@ -940,6 +940,41 @@
         },
         "overrides": []
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Partes por ferramenta",
+      "description": "Cada parte que o modelo entregou, pela ferramenta usada e pelo resultado: accepted (aceita) ou refused (recusada na conferência).",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (ferramenta, resultado) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"PartsByTool\"` | json ferramenta=\"Tool\", resultado=\"Result\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{ferramenta}} {{resultado}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 26,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 126,
+        "w": 24,
+        "h": 9
+      }
     }
   ]
 }
