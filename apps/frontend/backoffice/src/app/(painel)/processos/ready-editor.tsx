@@ -33,6 +33,8 @@ interface ReadyEditorProps {
   /** O processo aberto está sendo descrito. */
   readonly describing?: boolean;
   readonly onDescriptionClose?: () => void;
+  /** A pessoa pode pedir mudanças ao processo aberto. */
+  readonly canInstruct?: boolean;
 }
 
 /** O editor do processo aberto, remontado a cada troca de processo e a cada rascunho substituído por uma versão. */
@@ -47,9 +49,11 @@ export function ReadyEditor({
   onShowHistory,
   describing = false,
   onDescriptionClose = () => undefined,
+  canInstruct = false,
 }: Readonly<ReadyEditorProps>) {
   const { active, generation, catalog } = workspace;
   const [adjustment] = useState(readAdjustmentRequest);
+  const [assisting, setAssisting] = useState(false);
   const { source, refresh } = catalog;
   const resumable = useResumableDescription({
     api: usePanelApi().assistance,
@@ -96,15 +100,21 @@ export function ReadyEditor({
     revisionNumber: store.revisionNumber,
     onClose: () => undefined,
   });
+  const instructs = canInstruct && assisting;
   const description =
-    describing || resumable.request
+    describing || resumable.request || instructs
       ? createDescriptionSession({
+          mode: describing
+            ? 'describe'
+            : (resumable.request?.mode ??
+              (resumable.request ? 'describe' : 'instruct')),
           api: source.api,
           workspaceId: source.workspaceId,
           processId: active.id,
           revisionNumber: store.revisionNumber,
           onClose: () => {
             resumable.dismiss();
+            setAssisting(false);
             onDescriptionClose();
           },
           resume: resumable.request ?? undefined,
@@ -134,6 +144,7 @@ export function ReadyEditor({
         catalog={blocks}
         processName={active.name}
         description={description}
+        onAssist={canInstruct ? () => setAssisting(true) : undefined}
         focusStepId={requested?.stepId}
       />
     </AssistedRuleSessionProvider>

@@ -1,14 +1,12 @@
 import type { SuggestionOperation } from '@/shared/api/assistance-contract';
-import { fieldKey } from '@/shared/process/fields';
 import type { Branch, GraphNode } from '../../model/blocks';
 import {
   toOperator,
   writeCondition,
   writePresence,
 } from '../../model/condition-builder';
-import { stepKeys } from '../../model/data-catalog';
 import { STEPS_ROOT } from '../../model/expression-roots';
-import { readField } from './materialize-fields';
+import { readData } from './materialize-read';
 import {
   type Assembly,
   type AssemblyStage,
@@ -17,7 +15,6 @@ import {
   resolvedId,
 } from './materialize-state';
 import { literalFor, presenceOf } from './materialize-values';
-import { findOffered } from './offered-data';
 
 interface Writing {
   readonly assembly: Assembly;
@@ -26,28 +23,11 @@ interface Writing {
 
 function conditionOf({ assembly, operation }: Writing): string | undefined {
   const { dataNodeId, dataKey, operator, value } = operation;
-  const source = findNode({ assembly, nodeId: dataNodeId });
-  if (source === undefined) {
+  const read = readData({ assembly, nodeId: dataNodeId, dataKey });
+  if (read === undefined) {
     return undefined;
   }
-  const graph = { nodes: assembly.nodes, edges: assembly.edges };
-  const read = readField({
-    assembly,
-    node: source,
-    nodeId: dataNodeId,
-    dataKey,
-  });
-  const offered =
-    read === undefined
-      ? findOffered({ ...assembly.sources, graph, nodeId: source.id, dataKey })
-      : undefined;
-  const stepKey = offered?.step.key ?? stepKeys(graph).get(source.id);
-  if (stepKey === undefined) {
-    return undefined;
-  }
-  const name =
-    read === undefined ? (offered?.data?.key ?? dataKey) : fieldKey(read);
-  const type = read?.type ?? offered?.data?.type;
+  const { stepKey, name, type } = read;
   const filled = presenceOf(operator);
   if (filled !== undefined) {
     const reference = `${STEPS_ROOT}.${stepKey}.${name}`;

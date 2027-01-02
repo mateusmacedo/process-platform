@@ -23,7 +23,7 @@ export interface AssemblyStage {
 }
 
 export interface CreateAssemblyParams
-  extends Pick<DataSources, 'activityResult' | 'declarations'> {
+  extends Pick<DataSources, 'activityResult' | 'activities' | 'declarations'> {
   readonly level: Graph | undefined;
   readonly createId: () => string;
   readonly identities?: ReadonlyMap<string, string>;
@@ -36,6 +36,7 @@ export function createAssembly({
   identities,
   positions,
   activityResult,
+  activities,
   declarations,
 }: CreateAssemblyParams): Assembly {
   return {
@@ -47,7 +48,7 @@ export function createAssembly({
     pending: [],
     origins: [],
     createId,
-    sources: { activityResult, declarations },
+    sources: { activityResult, activities, declarations },
   };
 }
 

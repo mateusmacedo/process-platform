@@ -49,3 +49,12 @@ export function ObsoleteNotice({ onAsk }: Readonly<ObsoleteNoticeProps>) {
     </CAlert>
   );
 }
+
+/** A mudança já entrou no rascunho; a gaveta segue aberta para outra instrução. */
+export function AppliedNotice() {
+  return (
+    <CAlert color="success" className="py-2 small">
+      Mudança aplicada ao rascunho. Para voltar atrás, use Desfazer.
+    </CAlert>
+  );
+}

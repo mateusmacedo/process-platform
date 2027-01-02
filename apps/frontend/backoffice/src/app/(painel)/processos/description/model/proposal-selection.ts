@@ -1,4 +1,5 @@
 import type { SuggestionOperation } from '@/shared/api/assistance-contract';
+import { citedPieces } from './cited-text';
 import { type ItemRef, itemKey } from './item-ref';
 import type { ProposalStep } from './proposal-steps';
 
@@ -48,6 +49,17 @@ interface OperationCheck {
   readonly gone: Gone;
 }
 
+function citesGone({ operation, gone }: OperationCheck): boolean {
+  return citedPieces(operation.value).some(
+    (piece) =>
+      piece.kind === 'data' &&
+      (gone.nodes.has(piece.nodeId) ||
+        gone.readNames.has(
+          itemKey({ nodeId: piece.nodeId, fieldId: piece.dataKey }),
+        )),
+  );
+}
+
 function dependsOnGone({ operation, gone }: OperationCheck): boolean {
   const { type, id, nodeId, targetId, fieldId, dataNodeId, dataKey } =
     operation;
@@ -63,7 +75,10 @@ function dependsOnGone({ operation, gone }: OperationCheck): boolean {
         gone.fields.has(itemKey({ nodeId, fieldId: id }))
       );
     case 'connect':
+    case 'reconnect':
       return gone.nodes.has(nodeId) || gone.nodes.has(targetId);
+    case 'setActivityInput':
+      return gone.nodes.has(nodeId) || citesGone({ operation, gone });
     case 'setBranchComparison':
       return (
         gone.nodes.has(nodeId) ||

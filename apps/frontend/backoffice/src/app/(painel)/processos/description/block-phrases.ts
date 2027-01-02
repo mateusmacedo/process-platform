@@ -11,6 +11,7 @@ const KIND_WORDS: Readonly<Record<string, KindWords>> = {
   'human-task': { name: 'Tarefa', feminine: true },
   approval: { name: 'Aprovação', feminine: true },
   decision: { name: 'Decisão', feminine: true },
+  'automated-task': { name: 'Tarefa automatizada', feminine: true },
   merge: { name: 'Convergência', feminine: true },
   branch: { name: 'Ramo', feminine: false },
 };

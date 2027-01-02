@@ -1,6 +1,7 @@
 import { CAlert, CButton } from '@coreui/react';
 
 import type { SuggestionPart } from '@/shared/api/assistance-contract';
+import { fieldContentOf } from '@/shared/api/assistance-field-content';
 import { AssigneeField } from './assignee-field';
 import { isBlock } from './block-phrases';
 import { GenerationControls } from './generation-controls';
@@ -28,6 +29,13 @@ const DROPPED_NAMES: Readonly<Record<string, string>> = {
   setFieldRule: 'regras de campo',
   setAssignee: 'responsáveis',
   setDeadline: 'prazos',
+  setOutcome: 'desfechos',
+  setActivity: 'atividades',
+  setActivityInput: 'entradas de atividade',
+  renameStep: 'nomes',
+  disconnect: 'ligações retiradas',
+  reconnect: 'ligações mudadas',
+  removeStep: 'blocos removidos',
 };
 
 function droppedSummary(dropped: readonly ProposalStep[]): string {
@@ -51,11 +59,11 @@ function assemblingId(flow: DescriptionFlow, parts: readonly SuggestionPart[]) {
   return flow.full.identities.get(itemKey({ nodeId: temporary })) ?? temporary;
 }
 
-function Understanding({
-  parts,
-}: {
+interface PartsProps {
   readonly parts: readonly SuggestionPart[];
-}) {
+}
+
+function Understanding({ parts }: PartsProps) {
   return parts
     .filter((part) => part.kind === 'understanding')
     .map((part) => (
@@ -86,6 +94,35 @@ function Assignees({ flow }: Readonly<FlowProps>) {
   });
 }
 
+function MissingConnections({ flow }: Readonly<FlowProps>) {
+  const names: string[] = [];
+  for (const item of flow.chosen.pending) {
+    if (item.kind === 'connection') {
+      names.push(item.text);
+    }
+  }
+  return names.length === 0 ? null : (
+    <p className="small mb-2">
+      {`Conexão a escolher no editor: ${names.join(', ')}.`}
+    </p>
+  );
+}
+
+/** O que a resposta não conseguiu fazer, antes de a pessoa aplicar. */
+function Limitations({ parts }: PartsProps) {
+  const { limitations } = fieldContentOf(parts);
+  return limitations.length === 0 ? null : (
+    <CAlert color="warning" className="py-2 small">
+      <p className="fw-semibold mb-1">Ficou de fora</p>
+      <ul className="mb-0 ps-3">
+        {limitations.map((limitation) => (
+          <li key={limitation}>{limitation}</li>
+        ))}
+      </ul>
+    </CAlert>
+  );
+}
+
 /** As pendências, o que sai junto e o aplicar, que só liga depois que a última parte apareceu. */
 function Review({ flow }: Readonly<FlowProps>) {
   const finished = flow.suggestion.phase === 'ready';
@@ -98,6 +135,7 @@ function Review({ flow }: Readonly<FlowProps>) {
         onInclude={flow.setIncluded}
       />
       <Assignees flow={flow} />
+      <MissingConnections flow={flow} />
       {flow.dropped.length > 0 ? (
         <p className="small mb-2">{`Sai junto, ${droppedSummary(flow.dropped)}.`}</p>
       ) : null}
@@ -126,6 +164,19 @@ function Review({ flow }: Readonly<FlowProps>) {
           Descartar
         </CButton>
       </div>
+    </>
+  );
+}
+
+function NothingProposed({ flow }: Readonly<FlowProps>) {
+  return (
+    <>
+      <p className="small">{flow.words.nothing}</p>
+      {flow.instructing ? (
+        <CButton type="button" size="sm" color="primary" onClick={flow.discard}>
+          Mudar a instrução
+        </CButton>
+      ) : null}
     </>
   );
 }
@@ -167,6 +218,7 @@ export function ProposalPanel({ flow }: Readonly<FlowProps>) {
         </CAlert>
       ) : null}
       <Understanding parts={parts} />
+      <Limitations parts={parts} />
       {question ? (
         <QuestionCard
           key={`${flow.questionNumber}:${question.question}`}
@@ -197,7 +249,7 @@ export function ProposalPanel({ flow }: Readonly<FlowProps>) {
       ) : null}
       {!question && flow.hasProposal ? <Review flow={flow} /> : null}
       {finished && !question && !flow.hasProposal ? (
-        <p className="small">A resposta não trouxe nenhum bloco.</p>
+        <NothingProposed flow={flow} />
       ) : null}
     </>
   );

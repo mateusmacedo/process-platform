@@ -59,6 +59,7 @@ interface OpenProcessProps {
   /** O processo que está sendo descrito, se houver. */
   readonly describedId: string | null;
   readonly onDescriptionClose: () => void;
+  readonly canInstruct: boolean;
 }
 
 /** O que a área do editor mostra: o vazio, a espera, a falha de abertura ou o editor do processo aberto. */
@@ -71,6 +72,7 @@ function OpenProcess({
   onShowHistory,
   describedId,
   onDescriptionClose,
+  canInstruct,
 }: Readonly<OpenProcessProps>) {
   const { active, opened } = workspace;
   const keys = useMemo(createPublishKeys, []);
@@ -110,6 +112,7 @@ function OpenProcess({
       onShowHistory={onShowHistory}
       describing={describedId === active.id}
       onDescriptionClose={onDescriptionClose}
+      canInstruct={canInstruct}
     />
   );
 }
@@ -154,10 +157,11 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
   const actions = createCatalogActions({ workspace, newDocument, keys });
   const [dialog, setDialog] = useState<CatalogDialog | null>(null);
   const [describedId, setDescribedId] = useState<string | null>(null);
-  const canDescribe = useAssistanceEnabled({
+  const assistanceEnabled = useAssistanceEnabled({
     workspaceId: workspace.catalog.source?.workspaceId,
-    wanted: permissions.create,
+    wanted: permissions.create || permissions.update,
   });
+  const canDescribe = assistanceEnabled && permissions.create;
   const openingEditor =
     workspace.active !== undefined && workspace.opened.kind !== 'ready';
   useScreenReady(!workspace.ready || openingEditor);
@@ -189,6 +193,7 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
           onShowHistory={() => setDialog({ kind: 'history' })}
           describedId={describedId}
           onDescriptionClose={() => setDescribedId(null)}
+          canInstruct={assistanceEnabled && permissions.update}
         />
       </ActivityChoicesProvider>
       <CatalogDialogs

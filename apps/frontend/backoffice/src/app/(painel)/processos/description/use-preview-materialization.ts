@@ -74,6 +74,7 @@ export function usePreviewMaterialization({
   createId,
   excluded,
   choices,
+  activities,
   activityResult,
   declarations,
 }: PreviewMaterializationParams) {
@@ -92,6 +93,7 @@ export function usePreviewMaterialization({
       parts,
       levelPath,
       createId: newId,
+      activities,
       activityResult,
       declarations,
     };
@@ -113,6 +115,7 @@ export function usePreviewMaterialization({
     excluded,
     choices,
     memory,
+    activities,
     activityResult,
     declarations,
   ]);
@@ -126,5 +129,12 @@ export function usePreviewMaterialization({
     memory.positions.clear();
   };
 
-  return { ...built, startRound };
+  /** Chamado quando a proposta entra no rascunho ou é descartada: o pedido seguinte não herda nada dela. */
+  const forgetRounds = () => {
+    memory.previous = null;
+    memory.identities.clear();
+    memory.positions.clear();
+  };
+
+  return { ...built, startRound, forgetRounds };
 }

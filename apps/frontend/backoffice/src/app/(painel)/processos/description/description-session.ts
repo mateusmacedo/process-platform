@@ -12,8 +12,12 @@ export interface ServerDraft {
   readonly text: string;
 }
 
+/** `describe` monta o processo a partir de um texto; `instruct` muda o processo que já está aberto. */
+export type DescriptionMode = 'describe' | 'instruct';
+
 /** O que a tela de descrição precisa do processo aberto, além do estado do editor. */
 export interface DescriptionSession {
+  readonly mode: DescriptionMode;
   readonly workspaceId: string;
   readonly processId: string;
   /** A revisão que esta aba conhece. */
@@ -30,6 +34,7 @@ export interface DescriptionSession {
 }
 
 export interface DescriptionSessionParams {
+  readonly mode?: DescriptionMode;
   readonly api: ProcessApi;
   readonly workspaceId: string;
   readonly processId: string;
@@ -39,6 +44,7 @@ export interface DescriptionSessionParams {
 }
 
 export function createDescriptionSession({
+  mode = 'describe',
   api,
   workspaceId,
   processId,
@@ -49,6 +55,7 @@ export function createDescriptionSession({
   const on = { workspaceId, processId };
   return {
     ...on,
+    mode,
     revisionNumber,
     onClose,
     resume,

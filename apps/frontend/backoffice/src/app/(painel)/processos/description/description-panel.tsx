@@ -1,11 +1,16 @@
 import { CButton, CFormTextarea } from '@coreui/react';
-import { useId, useLayoutEffect } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';
 import type { CanvasPreview } from './canvas-preview';
 import type { DescriptionSession } from './description-session';
-import { FailureNotice, ObsoleteNotice, StalledNotice } from './flow-notices';
+import {
+  AppliedNotice,
+  FailureNotice,
+  ObsoleteNotice,
+  StalledNotice,
+} from './flow-notices';
 import { ProposalPanel } from './proposal-panel';
 import { failureTextOf } from './suggestion-state';
 import {
@@ -19,6 +24,15 @@ interface FlowProps {
 
 function RequestForm({ flow }: Readonly<FlowProps>) {
   const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const { instructing } = flow;
+
+  useEffect(() => {
+    if (instructing) {
+      field.current?.focus();
+    }
+  }, [instructing]);
+
   return (
     <form
       onSubmit={(event) => {
@@ -27,9 +41,10 @@ function RequestForm({ flow }: Readonly<FlowProps>) {
       }}
     >
       <CFormTextarea
+        ref={field}
         id={id}
         rows={5}
-        label="Descrição do processo"
+        label={flow.words.field}
         value={flow.text}
         onChange={(event) => flow.setText(event.target.value)}
       />
@@ -51,7 +66,9 @@ function FlowBody({ flow }: Readonly<FlowProps>) {
   if (flow.obsolete) {
     return <ObsoleteNotice onAsk={flow.start} />;
   }
-  const retryable = phase === 'failed' || phase === 'expired';
+  const failed = phase === 'failed' || phase === 'expired';
+  const writing = phase === 'idle' || (failed && flow.instructing);
+  const retryable = failed && !flow.instructing;
   return (
     <>
       {flow.suggestion.stalled ? (
@@ -59,13 +76,14 @@ function FlowBody({ flow }: Readonly<FlowProps>) {
       ) : (
         <FailureNotice message={failureTextOf(flow.suggestion)} />
       )}
-      {phase === 'idle' ? <RequestForm flow={flow} /> : null}
+      {flow.applied ? <AppliedNotice /> : null}
+      {writing ? <RequestForm flow={flow} /> : null}
       {retryable ? (
         <CButton type="button" size="sm" color="primary" onClick={flow.ask}>
           Tentar de novo
         </CButton>
       ) : null}
-      {phase === 'idle' || retryable ? null : <ProposalPanel flow={flow} />}
+      {writing || retryable ? null : <ProposalPanel flow={flow} />}
     </>
   );
 }
@@ -77,7 +95,7 @@ export interface DescriptionPanelProps {
   readonly onPreview: (preview: CanvasPreview | null) => void;
 }
 
-/** "Descrever processo" ao lado do canvas: o pedido, a proposta que chega aos poucos e o que fazer com ela. */
+/** A descrição ou a instrução ao lado do canvas: o pedido, a proposta que chega aos poucos e o que fazer com ela. */
 export function DescriptionPanel({
   session,
   editor,
@@ -93,17 +111,17 @@ export function DescriptionPanel({
   }, [canvas, onPreview]);
 
   return (
-    <section aria-label="Descrever processo">
-      <h2 className="h6">Descrever processo</h2>
+    <section aria-label={flow.words.title}>
+      <h2 className="h6">{flow.words.title}</h2>
       <FlowBody flow={flow} />
       <CButton
         type="button"
         size="sm"
         color="link"
         className="px-0 d-block"
-        onClick={flow.discard}
+        onClick={flow.leave}
       >
-        Continuar à mão
+        {flow.words.leave}
       </CButton>
     </section>
   );

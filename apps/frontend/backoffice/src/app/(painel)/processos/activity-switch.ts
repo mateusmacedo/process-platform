@@ -3,7 +3,9 @@ import {
   activityLabel,
   findActivity,
   keepsConnection,
+  propertyFieldType,
 } from './activity-choices';
+import type { ActivitySource } from './description/model/offered-data';
 import { activityChange } from './model/activity-inputs';
 import type { BlockData } from './model/blocks';
 import type { Declarations } from './model/declarations';
@@ -77,5 +79,21 @@ export function activityNameOf({
   return (id) => {
     const activity = findActivity({ activities: activities.value, id });
     return activity && activityLabel(activity);
+  };
+}
+
+/** O que a montagem de uma proposta lê do catálogo de atividades. */
+export function activitySource(choices: ActivityChoices): ActivitySource {
+  const { activities } = choices;
+  const find = (id: string | undefined) =>
+    activities.kind === 'ready'
+      ? findActivity({ activities: activities.value, id })
+      : undefined;
+  return {
+    switchTo: (data, id) => activitySwitch({ data, id, choices }),
+    inputType: (id, key) => {
+      const input = find(id)?.input.find((property) => property.name === key);
+      return input && propertyFieldType(input);
+    },
   };
 }

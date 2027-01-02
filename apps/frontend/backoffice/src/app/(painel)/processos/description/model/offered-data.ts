@@ -1,4 +1,4 @@
-import type { Graph } from '../../model/blocks';
+import type { BlockData, Graph } from '../../model/blocks';
 import {
   type ActivityResult,
   type OfferedData,
@@ -7,9 +7,24 @@ import {
 } from '../../model/data-catalog';
 import type { Declarations } from '../../model/declarations';
 
+/** O que a montagem precisa do catálogo de atividades do espaço. */
+export interface ActivitySource {
+  /** O que muda no bloco ao escolher a atividade; `undefined` quando o catálogo não a tem. */
+  readonly switchTo: (
+    data: BlockData,
+    activityType: string,
+  ) => Partial<BlockData> | undefined;
+  /** O tipo da entrada da atividade; `undefined` quando ela não é conhecida. */
+  readonly inputType: (
+    activityType: string | undefined,
+    key: string,
+  ) => string | undefined;
+}
+
 /** De onde vêm os tipos dos dados que não são campo de formulário. */
 export interface DataSources {
   readonly activityResult?: ActivityResult;
+  readonly activities?: ActivitySource;
   readonly declarations?: Declarations;
 }
 

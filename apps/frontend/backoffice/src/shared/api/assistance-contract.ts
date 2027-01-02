@@ -64,6 +64,13 @@ export const SUGGESTION_OPERATION_TYPES = [
   'setDefaultBranch',
   'setAssignee',
   'setDeadline',
+  'setOutcome',
+  'setActivity',
+  'setActivityInput',
+  'renameStep',
+  'disconnect',
+  'reconnect',
+  'removeStep',
 ] as const;
 
 export type SuggestionOperationType =
@@ -77,6 +84,7 @@ export const SUGGESTION_STEP_KINDS = [
   'approval',
   'merge',
   'end',
+  'automated-task',
 ] as const;
 
 export type SuggestionStepKind = (typeof SUGGESTION_STEP_KINDS)[number];
@@ -184,6 +192,7 @@ export interface SuggestionState {
 
 export type SuggestionIntent =
   | 'describeProcess'
+  | 'changeProcess'
   | 'editBranch'
   | 'editField'
   | 'editDeadline'

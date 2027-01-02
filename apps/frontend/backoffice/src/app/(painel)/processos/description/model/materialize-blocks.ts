@@ -135,7 +135,7 @@ interface EdgeLookup {
 }
 
 // WHY: a ligação que a própria proposta criou é citada como `origem/porta`, com os identificadores temporários.
-function findEdge({ assembly, edgeId }: EdgeLookup) {
+export function findEdge({ assembly, edgeId }: EdgeLookup) {
   const existing = assembly.edges.find((edge) => edge.id === edgeId);
   if (existing !== undefined) {
     return existing;
@@ -182,10 +182,38 @@ function outgoingHandle({ assembly, node, nodeId, port }: Outgoing): string {
     : resolvedId({ assembly, ref: { nodeId, branchId: port } });
 }
 
-export function connectBlocks({ assembly, steps }: AssemblyStage): void {
+function hasInput({ assembly, nodeId }: NodeInput): boolean {
+  const node = findNode({ assembly, nodeId });
+  return assembly.edges.some((edge) => edge.target === node?.id);
+}
+
+interface NodeInput {
+  readonly assembly: Assembly;
+  readonly nodeId: string;
+}
+
+/**
+ * Põe cada bloco novo no meio da ligação citada.
+ *
+ * WHY: roda duas vezes, antes do que remove e junto do que liga, porque a ligação citada pode ser uma que já existia ou
+ * uma que a própria proposta cria; o bloco que já entrou fica como está.
+ */
+export function insertBlocks({ assembly, steps }: AssemblyStage): void {
   for (const { operation } of steps) {
-    if (operation.type === 'insertStep') {
+    const pending =
+      operation.type === 'insertStep' &&
+      !hasInput({ assembly, nodeId: operation.id });
+    if (pending) {
       insertIntoEdge({ assembly, operation });
+    }
+  }
+}
+
+export function connectBlocks({ assembly, steps }: AssemblyStage): void {
+  for (const step of steps) {
+    const { operation } = step;
+    if (operation.type === 'insertStep') {
+      insertBlocks({ assembly, steps: [step] });
       continue;
     }
     if (operation.type !== 'connect') {

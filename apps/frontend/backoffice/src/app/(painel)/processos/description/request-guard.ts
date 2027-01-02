@@ -1,3 +1,5 @@
+import type { DescriptionMode } from './description-session';
+
 /** O que a aba guarda para reencontrar o pedido depois de recarregar; nunca o texto da descrição. */
 export interface GuardedRequest {
   readonly idempotencyKey: string;
@@ -6,6 +8,8 @@ export interface GuardedRequest {
   readonly levelPath: readonly string[];
   /** O pedido levou um desenho não salvo, que o recarregar perde. */
   readonly unsaved: boolean;
+  /** Ausente no pedido guardado antes de haver dois modos, que era sempre de descrição. */
+  readonly mode?: DescriptionMode;
   readonly suggestionId?: string;
 }
 
