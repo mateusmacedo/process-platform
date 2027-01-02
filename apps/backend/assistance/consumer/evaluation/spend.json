@@ -594,6 +594,1469 @@
       "caseId": "D-01/1",
       "reservedMicros": 150875,
       "spentMicros": null
+    },
+    {
+      "at": "2027-01-01T18:03:34.652628702Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 146360,
+      "spentMicros": 82791
+    },
+    {
+      "at": "2027-01-01T18:04:00.287353787Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 146538,
+      "spentMicros": 4274
+    },
+    {
+      "at": "2027-01-01T18:04:02.133682966Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 148120,
+      "spentMicros": 10476
+    },
+    {
+      "at": "2027-01-01T18:04:07.497466688Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 151073,
+      "spentMicros": 18133
+    },
+    {
+      "at": "2027-01-01T18:04:14.729395625Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 157710,
+      "spentMicros": 26139
+    },
+    {
+      "at": "2027-01-01T18:04:25.522689836Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 166400,
+      "spentMicros": 31654
+    },
+    {
+      "at": "2027-01-01T18:04:37.539106333Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 177415,
+      "spentMicros": 48772
+    },
+    {
+      "at": "2027-01-01T18:04:57.065271058Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 146560,
+      "spentMicros": 10522
+    },
+    {
+      "at": "2027-01-01T18:05:03.181438994Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 149768,
+      "spentMicros": 37377
+    },
+    {
+      "at": "2027-01-01T18:05:19.223930649Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 165200,
+      "spentMicros": 34718
+    },
+    {
+      "at": "2027-01-01T18:05:31.994267489Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 175090,
+      "spentMicros": 48459
+    },
+    {
+      "at": "2027-01-01T18:05:51.021200541Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 146993,
+      "spentMicros": 15494
+    },
+    {
+      "at": "2027-01-01T18:05:59.527249536Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 152203,
+      "spentMicros": 45182
+    },
+    {
+      "at": "2027-01-01T18:06:18.593453864Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 146843,
+      "spentMicros": 4767
+    },
+    {
+      "at": "2027-01-01T18:06:20.635827269Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 148753,
+      "spentMicros": 29754
+    },
+    {
+      "at": "2027-01-01T18:06:34.867695659Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 160495,
+      "spentMicros": 9999
+    },
+    {
+      "at": "2027-01-01T18:06:36.157949814Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 160938,
+      "spentMicros": 21273
+    },
+    {
+      "at": "2027-01-01T18:06:45.648908006Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 169240,
+      "spentMicros": 47127
+    },
+    {
+      "at": "2027-01-01T18:07:04.768280492Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 146578,
+      "spentMicros": 42257
+    },
+    {
+      "at": "2027-01-01T18:07:25.156377021Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-03",
+      "reservedMicros": 146563,
+      "spentMicros": 42229
+    },
+    {
+      "at": "2027-01-01T18:07:45.437122643Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-04",
+      "reservedMicros": 146395,
+      "spentMicros": 42159
+    },
+    {
+      "at": "2027-01-01T18:08:05.155315238Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 146658,
+      "spentMicros": 4342
+    },
+    {
+      "at": "2027-01-01T18:08:07.141601225Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 148193,
+      "spentMicros": 23173
+    },
+    {
+      "at": "2027-01-01T18:08:18.001167451Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 157740,
+      "spentMicros": 15330
+    },
+    {
+      "at": "2027-01-01T18:08:23.147265414Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 160778,
+      "spentMicros": 11060
+    },
+    {
+      "at": "2027-01-01T18:08:27.735395594Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 163498,
+      "spentMicros": 37784
+    },
+    {
+      "at": "2027-01-01T18:08:44.030034742Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 178933,
+      "spentMicros": 51198
+    },
+    {
+      "at": "2027-01-01T18:09:03.138134933Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-06",
+      "reservedMicros": 146628,
+      "spentMicros": 42264
+    },
+    {
+      "at": "2027-01-01T18:09:23.553267058Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-07",
+      "reservedMicros": 146905,
+      "spentMicros": 42352
+    },
+    {
+      "at": "2027-01-01T18:09:43.799990812Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 146740,
+      "spentMicros": 42299
+    },
+    {
+      "at": "2027-01-01T18:10:04.596347045Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-09",
+      "reservedMicros": 146548,
+      "spentMicros": 42249
+    },
+    {
+      "at": "2027-01-01T18:10:24.087023589Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-10",
+      "reservedMicros": 146433,
+      "spentMicros": 42194
+    },
+    {
+      "at": "2027-01-01T18:10:44.119889259Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 147908,
+      "spentMicros": 42734
+    },
+    {
+      "at": "2027-01-01T18:11:04.400426727Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-12",
+      "reservedMicros": 146118,
+      "spentMicros": 42059
+    },
+    {
+      "at": "2027-01-01T18:11:24.554842234Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-13",
+      "reservedMicros": 149080,
+      "spentMicros": 6442
+    },
+    {
+      "at": "2027-01-01T18:11:27.103360522Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-13",
+      "reservedMicros": 150673,
+      "spentMicros": 7466
+    },
+    {
+      "at": "2027-01-01T18:11:30.132281262Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-13",
+      "reservedMicros": 153033,
+      "spentMicros": 7710
+    },
+    {
+      "at": "2027-01-01T18:11:33.056251179Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-13",
+      "reservedMicros": 155100,
+      "spentMicros": 6223
+    },
+    {
+      "at": "2027-01-01T18:11:35.388289410Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-13",
+      "reservedMicros": 157445,
+      "spentMicros": 3483
+    },
+    {
+      "at": "2027-01-01T18:11:36.688469639Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 146558,
+      "spentMicros": 4744
+    },
+    {
+      "at": "2027-01-01T18:11:38.686161177Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 148543,
+      "spentMicros": 42384
+    },
+    {
+      "at": "2027-01-01T18:11:58.239988943Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-01",
+      "reservedMicros": 78225,
+      "spentMicros": 15636
+    },
+    {
+      "at": "2027-01-01T18:11:59.690632906Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-01",
+      "reservedMicros": 79503,
+      "spentMicros": 4971
+    },
+    {
+      "at": "2027-01-01T18:12:03.032007751Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-01",
+      "reservedMicros": 81193,
+      "spentMicros": 6475
+    },
+    {
+      "at": "2027-01-01T18:12:06.425224657Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-01",
+      "reservedMicros": 83425,
+      "spentMicros": 5649
+    },
+    {
+      "at": "2027-01-01T18:12:09.591617474Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-01",
+      "reservedMicros": 86038,
+      "spentMicros": 2201
+    },
+    {
+      "at": "2027-01-01T18:12:11.148956415Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-02",
+      "reservedMicros": 78185,
+      "spentMicros": 1585
+    },
+    {
+      "at": "2027-01-01T18:12:12.476343680Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-02",
+      "reservedMicros": 79463,
+      "spentMicros": 5220
+    },
+    {
+      "at": "2027-01-01T18:12:16.175640226Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-02",
+      "reservedMicros": 81345,
+      "spentMicros": 6457
+    },
+    {
+      "at": "2027-01-01T18:12:19.651550822Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-02",
+      "reservedMicros": 83515,
+      "spentMicros": 5550
+    },
+    {
+      "at": "2027-01-01T18:12:23.635703030Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-02",
+      "reservedMicros": 86098,
+      "spentMicros": 2540
+    },
+    {
+      "at": "2027-01-01T18:12:25.382996994Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 78200,
+      "spentMicros": 1598
+    },
+    {
+      "at": "2027-01-01T18:12:26.924839717Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 79478,
+      "spentMicros": 4161
+    },
+    {
+      "at": "2027-01-01T18:12:29.987807090Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 81078,
+      "spentMicros": 6242
+    },
+    {
+      "at": "2027-01-01T18:12:33.386420433Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 83328,
+      "spentMicros": 7445
+    },
+    {
+      "at": "2027-01-01T18:12:37.459820953Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 85705,
+      "spentMicros": 4741
+    },
+    {
+      "at": "2027-01-01T18:12:40.027570706Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-03",
+      "reservedMicros": 87415,
+      "spentMicros": 2683
+    },
+    {
+      "at": "2027-01-01T18:12:41.775826444Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-04",
+      "reservedMicros": 78178,
+      "spentMicros": 1588
+    },
+    {
+      "at": "2027-01-01T18:12:43.141774229Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-04",
+      "reservedMicros": 79348,
+      "spentMicros": 3990
+    },
+    {
+      "at": "2027-01-01T18:12:45.827204940Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-04",
+      "reservedMicros": 80723,
+      "spentMicros": 6180
+    },
+    {
+      "at": "2027-01-01T18:12:48.986293463Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-04",
+      "reservedMicros": 82898,
+      "spentMicros": 4692
+    },
+    {
+      "at": "2027-01-01T18:12:51.449051837Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-04",
+      "reservedMicros": 84680,
+      "spentMicros": 2576
+    },
+    {
+      "at": "2027-01-01T18:12:53.192951205Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-05",
+      "reservedMicros": 78130,
+      "spentMicros": 1570
+    },
+    {
+      "at": "2027-01-01T18:12:54.423857779Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-05",
+      "reservedMicros": 79300,
+      "spentMicros": 3080
+    },
+    {
+      "at": "2027-01-01T18:12:56.647328796Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-05",
+      "reservedMicros": 80410,
+      "spentMicros": 5861
+    },
+    {
+      "at": "2027-01-01T18:12:59.996105280Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-05",
+      "reservedMicros": 82510,
+      "spentMicros": 4849
+    },
+    {
+      "at": "2027-01-01T18:13:02.458346430Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-05",
+      "reservedMicros": 84488,
+      "spentMicros": 2058
+    },
+    {
+      "at": "2027-01-01T18:13:03.952094749Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-06",
+      "reservedMicros": 78223,
+      "spentMicros": 1595
+    },
+    {
+      "at": "2027-01-01T18:13:05.405438476Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-06",
+      "reservedMicros": 79500,
+      "spentMicros": 4211
+    },
+    {
+      "at": "2027-01-01T18:13:08.179089809Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-06",
+      "reservedMicros": 81080,
+      "spentMicros": 6234
+    },
+    {
+      "at": "2027-01-01T18:13:11.345813730Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-06",
+      "reservedMicros": 83290,
+      "spentMicros": 5758
+    },
+    {
+      "at": "2027-01-01T18:13:14.400430872Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-06",
+      "reservedMicros": 86058,
+      "spentMicros": 2323
+    },
+    {
+      "at": "2027-01-01T18:13:16.008188607Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-07",
+      "reservedMicros": 78158,
+      "spentMicros": 1578
+    },
+    {
+      "at": "2027-01-01T18:13:17.421486296Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-07",
+      "reservedMicros": 79435,
+      "spentMicros": 3510
+    },
+    {
+      "at": "2027-01-01T18:13:19.881007301Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-07",
+      "reservedMicros": 80670,
+      "spentMicros": 5939
+    },
+    {
+      "at": "2027-01-01T18:13:23.065697848Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-07",
+      "reservedMicros": 82765,
+      "spentMicros": 5171
+    },
+    {
+      "at": "2027-01-01T18:13:25.792707413Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-07",
+      "reservedMicros": 85123,
+      "spentMicros": 2164
+    },
+    {
+      "at": "2027-01-01T18:13:27.488447596Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-08",
+      "reservedMicros": 78200,
+      "spentMicros": 1590
+    },
+    {
+      "at": "2027-01-01T18:13:29.085573549Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-08",
+      "reservedMicros": 79478,
+      "spentMicros": 4121
+    },
+    {
+      "at": "2027-01-01T18:13:31.858185266Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-08",
+      "reservedMicros": 80935,
+      "spentMicros": 6192
+    },
+    {
+      "at": "2027-01-01T18:13:35.064088401Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-08",
+      "reservedMicros": 83130,
+      "spentMicros": 4902
+    },
+    {
+      "at": "2027-01-01T18:13:37.491809820Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "E-08",
+      "reservedMicros": 85168,
+      "spentMicros": 2641
+    },
+    {
+      "at": "2027-01-01T18:13:39.251673948Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/a",
+      "reservedMicros": 62003,
+      "spentMicros": 11108
+    },
+    {
+      "at": "2027-01-01T18:13:41.952324226Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/a",
+      "reservedMicros": 63263,
+      "spentMicros": 3759
+    },
+    {
+      "at": "2027-01-01T18:13:44.586963116Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/a",
+      "reservedMicros": 65265,
+      "spentMicros": 1598
+    },
+    {
+      "at": "2027-01-01T18:13:46.139142407Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/b",
+      "reservedMicros": 61773,
+      "spentMicros": 9021
+    },
+    {
+      "at": "2027-01-01T18:13:52.294442647Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/b",
+      "reservedMicros": 65938,
+      "spentMicros": 3235
+    },
+    {
+      "at": "2027-01-01T18:13:53.716826601Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/c",
+      "reservedMicros": 62105,
+      "spentMicros": 4106
+    },
+    {
+      "at": "2027-01-01T18:13:56.624401253Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/c",
+      "reservedMicros": 63455,
+      "spentMicros": 4291
+    },
+    {
+      "at": "2027-01-01T18:13:59.350789908Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "F-01/c",
+      "reservedMicros": 65795,
+      "spentMicros": 1621
+    },
+    {
+      "at": "2027-01-01T18:14:00.645145335Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-01",
+      "reservedMicros": 78743,
+      "spentMicros": 16441
+    },
+    {
+      "at": "2027-01-01T18:14:01.769880693Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-01",
+      "reservedMicros": 80835,
+      "spentMicros": 3718
+    },
+    {
+      "at": "2027-01-01T18:14:03.612686971Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-01",
+      "reservedMicros": 81990,
+      "spentMicros": 3348
+    },
+    {
+      "at": "2027-01-01T18:14:05.621315985Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-01",
+      "reservedMicros": 83575,
+      "spentMicros": 5146
+    },
+    {
+      "at": "2027-01-01T18:14:08.378984247Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-01",
+      "reservedMicros": 86413,
+      "spentMicros": 2575
+    },
+    {
+      "at": "2027-01-01T18:14:09.580303575Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-02",
+      "reservedMicros": 78140,
+      "spentMicros": 1570
+    },
+    {
+      "at": "2027-01-01T18:14:10.923315457Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-02",
+      "reservedMicros": 79418,
+      "spentMicros": 4390
+    },
+    {
+      "at": "2027-01-01T18:14:13.834385895Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-02",
+      "reservedMicros": 81043,
+      "spentMicros": 3998
+    },
+    {
+      "at": "2027-01-01T18:14:16.372816380Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-02",
+      "reservedMicros": 82968,
+      "spentMicros": 5404
+    },
+    {
+      "at": "2027-01-01T18:14:19.621733514Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-02",
+      "reservedMicros": 85675,
+      "spentMicros": 2576
+    },
+    {
+      "at": "2027-01-01T18:14:21.053533967Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-03",
+      "reservedMicros": 78753,
+      "spentMicros": 2392
+    },
+    {
+      "at": "2027-01-01T18:14:22.211423391Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-03",
+      "reservedMicros": 80845,
+      "spentMicros": 4028
+    },
+    {
+      "at": "2027-01-01T18:14:24.121821623Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-03",
+      "reservedMicros": 81965,
+      "spentMicros": 4476
+    },
+    {
+      "at": "2027-01-01T18:14:26.736034722Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-03",
+      "reservedMicros": 84038,
+      "spentMicros": 5402
+    },
+    {
+      "at": "2027-01-01T18:14:29.476391806Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "N-03",
+      "reservedMicros": 86833,
+      "spentMicros": 2772
+    },
+    {
+      "at": "2027-01-01T18:14:31.051483363Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-01",
+      "reservedMicros": 76193,
+      "spentMicros": 22393
+    },
+    {
+      "at": "2027-01-01T18:14:35.449848826Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-01",
+      "reservedMicros": 80433,
+      "spentMicros": 3601
+    },
+    {
+      "at": "2027-01-01T18:14:36.514076589Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-02",
+      "reservedMicros": 76183,
+      "spentMicros": 2217
+    },
+    {
+      "at": "2027-01-01T18:14:37.852414185Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-02",
+      "reservedMicros": 76965,
+      "spentMicros": 5566
+    },
+    {
+      "at": "2027-01-01T18:14:40.675293171Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-02",
+      "reservedMicros": 78995,
+      "spentMicros": 3994
+    },
+    {
+      "at": "2027-01-01T18:14:42.464541699Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-02",
+      "reservedMicros": 80405,
+      "spentMicros": 1922
+    },
+    {
+      "at": "2027-01-01T18:14:43.584071811Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-03",
+      "reservedMicros": 76180,
+      "spentMicros": 5537
+    },
+    {
+      "at": "2027-01-01T18:14:46.979863894Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-03",
+      "reservedMicros": 78695,
+      "spentMicros": 4481
+    },
+    {
+      "at": "2027-01-01T18:14:49.019309537Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-03",
+      "reservedMicros": 80483,
+      "spentMicros": 2081
+    },
+    {
+      "at": "2027-01-01T18:14:50.240217601Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-04",
+      "reservedMicros": 76213,
+      "spentMicros": 7737
+    },
+    {
+      "at": "2027-01-01T18:14:54.541838990Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-04",
+      "reservedMicros": 80038,
+      "spentMicros": 3416
+    },
+    {
+      "at": "2027-01-01T18:14:55.838346393Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-05",
+      "reservedMicros": 76350,
+      "spentMicros": 4592
+    },
+    {
+      "at": "2027-01-01T18:14:58.872335453Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-05",
+      "reservedMicros": 78025,
+      "spentMicros": 6146
+    },
+    {
+      "at": "2027-01-01T18:15:01.767426244Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-05",
+      "reservedMicros": 80065,
+      "spentMicros": 4410
+    },
+    {
+      "at": "2027-01-01T18:15:03.865608876Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "P-05",
+      "reservedMicros": 81823,
+      "spentMicros": 2360
+    },
+    {
+      "at": "2027-01-01T18:15:05.285986555Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-01",
+      "reservedMicros": 78943,
+      "spentMicros": 2469
+    },
+    {
+      "at": "2027-01-01T18:15:06.932481750Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-01",
+      "reservedMicros": 81035,
+      "spentMicros": 3771
+    },
+    {
+      "at": "2027-01-01T18:15:09.972406432Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-01",
+      "reservedMicros": 82103,
+      "spentMicros": 5904
+    },
+    {
+      "at": "2027-01-01T18:15:37.716250507Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-01",
+      "reservedMicros": 84188,
+      "spentMicros": 6045
+    },
+    {
+      "at": "2027-01-01T18:15:40.717994591Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-01",
+      "reservedMicros": 86968,
+      "spentMicros": 2608
+    },
+    {
+      "at": "2027-01-01T18:15:41.887925447Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 78740,
+      "spentMicros": 2382
+    },
+    {
+      "at": "2027-01-01T18:15:43.113804795Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 80833,
+      "spentMicros": 5208
+    },
+    {
+      "at": "2027-01-01T18:15:45.851295680Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 82378,
+      "spentMicros": 6250
+    },
+    {
+      "at": "2027-01-01T18:15:48.639127582Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 84458,
+      "spentMicros": 5604
+    },
+    {
+      "at": "2027-01-01T18:15:51.203025520Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 87038,
+      "spentMicros": 6004
+    },
+    {
+      "at": "2027-01-01T18:15:53.965772157Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-02",
+      "reservedMicros": 89678,
+      "spentMicros": 2372
+    },
+    {
+      "at": "2027-01-01T18:15:55.102045580Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 78740,
+      "spentMicros": 2382
+    },
+    {
+      "at": "2027-01-01T18:15:56.216139741Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 80965,
+      "spentMicros": 5130
+    },
+    {
+      "at": "2027-01-01T18:15:58.985621796Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 82430,
+      "spentMicros": 6220
+    },
+    {
+      "at": "2027-01-01T18:16:01.938044370Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 84510,
+      "spentMicros": 5854
+    },
+    {
+      "at": "2027-01-01T18:16:04.629477792Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 87318,
+      "spentMicros": 6307
+    },
+    {
+      "at": "2027-01-01T18:16:07.443428268Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "X-03",
+      "reservedMicros": 90193,
+      "spentMicros": 4510
+    },
+    {
+      "at": "2027-01-01T19:15:07.725404263Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 186578,
+      "spentMicros": 59271
+    },
+    {
+      "at": "2027-01-01T19:15:19.208161668Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 193975,
+      "spentMicros": 86098
+    },
+    {
+      "at": "2027-01-01T22:31:19.220206951Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 186578,
+      "spentMicros": 47621
+    },
+    {
+      "at": "2027-01-01T22:31:25.675507404Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 188633,
+      "spentMicros": 12225
+    },
+    {
+      "at": "2027-01-01T22:31:30.694248793Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 192843,
+      "spentMicros": 5424
+    },
+    {
+      "at": "2027-01-01T22:31:32.360074982Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 193343,
+      "spentMicros": 82217
+    },
+    {
+      "at": "2027-01-01T23:41:49.351546038Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 186578,
+      "spentMicros": 48761
+    },
+    {
+      "at": "2027-01-01T23:41:55.989876724Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 189020,
+      "spentMicros": 83220
+    },
+    {
+      "at": "2027-01-01T23:49:11.651110781Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 134498,
+      "spentMicros": 38241
+    },
+    {
+      "at": "2027-01-01T23:49:23.017508031Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 142965,
+      "spentMicros": 6464
+    },
+    {
+      "at": "2027-01-01T23:49:24.924345447Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 143388,
+      "spentMicros": 25253
+    },
+    {
+      "at": "2027-01-01T23:49:38.000217613Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 156393,
+      "spentMicros": 12440
+    },
+    {
+      "at": "2027-01-01T23:49:41.286551703Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-02",
+      "reservedMicros": 159265,
+      "spentMicros": 3028
+    },
+    {
+      "at": "2027-01-01T23:50:42.769551192Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 134280,
+      "spentMicros": 3543
+    },
+    {
+      "at": "2027-01-01T23:50:46.487744131Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 136045,
+      "spentMicros": 17030
+    },
+    {
+      "at": "2027-01-01T23:50:55.463310899Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 143658,
+      "spentMicros": 7889
+    },
+    {
+      "at": "2027-01-01T23:50:58.129349857Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 144695,
+      "spentMicros": 7303
+    },
+    {
+      "at": "2027-01-01T23:51:02.078174364Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 147320,
+      "spentMicros": 14601
+    },
+    {
+      "at": "2027-01-01T23:51:08.960402265Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 153768,
+      "spentMicros": 24943
+    },
+    {
+      "at": "2027-01-01T23:51:19.835138407Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 164793,
+      "spentMicros": 12576
+    },
+    {
+      "at": "2027-01-01T23:51:23.562068850Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/1",
+      "reservedMicros": 168355,
+      "spentMicros": 3797
+    },
+    {
+      "at": "2027-01-01T23:51:25.460733812Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 134458,
+      "spentMicros": 3461
+    },
+    {
+      "at": "2027-01-01T23:51:27.887512719Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 136073,
+      "spentMicros": 47543
+    },
+    {
+      "at": "2027-01-01T23:51:52.182177549Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2",
+      "reservedMicros": 160730,
+      "spentMicros": 15710
+    },
+    {
+      "at": "2027-01-01T23:51:54.240158926Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 134480,
+      "spentMicros": 48988
+    },
+    {
+      "at": "2027-01-01T23:52:18.511177900Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/2-above",
+      "reservedMicros": 159995,
+      "spentMicros": 15701
+    },
+    {
+      "at": "2027-01-01T23:52:20.179450408Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 134913,
+      "spentMicros": 3791
+    },
+    {
+      "at": "2027-01-01T23:52:22.320971242Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 136568,
+      "spentMicros": 22223
+    },
+    {
+      "at": "2027-01-01T23:52:34.231366638Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 146720,
+      "spentMicros": 28189
+    },
+    {
+      "at": "2027-01-01T23:52:45.304993646Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 158440,
+      "spentMicros": 12505
+    },
+    {
+      "at": "2027-01-01T23:52:48.885089804Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3",
+      "reservedMicros": 161988,
+      "spentMicros": 3485
+    },
+    {
+      "at": "2027-01-01T23:52:50.623628089Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 134763,
+      "spentMicros": 47143
+    },
+    {
+      "at": "2027-01-01T23:53:14.378238278Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 158560,
+      "spentMicros": 18820
+    },
+    {
+      "at": "2027-01-01T23:53:17.841857834Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-01/3-above",
+      "reservedMicros": 161710,
+      "spentMicros": 3483
+    },
+    {
+      "at": "2027-01-01T23:53:19.702340701Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-03",
+      "reservedMicros": 134483,
+      "spentMicros": 46856
+    },
+    {
+      "at": "2027-01-01T23:53:43.160306148Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-03",
+      "reservedMicros": 159655,
+      "spentMicros": 15208
+    },
+    {
+      "at": "2027-01-01T23:53:45.174165953Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-04",
+      "reservedMicros": 134315,
+      "spentMicros": 23576
+    },
+    {
+      "at": "2027-01-01T23:53:56.972271474Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-04",
+      "reservedMicros": 146845,
+      "spentMicros": 8265
+    },
+    {
+      "at": "2027-01-01T23:53:58.679269120Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 134578,
+      "spentMicros": 47198
+    },
+    {
+      "at": "2027-01-01T23:54:21.958700462Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 160368,
+      "spentMicros": 16355
+    },
+    {
+      "at": "2027-01-01T23:54:24.414705917Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 161225,
+      "spentMicros": 9323
+    },
+    {
+      "at": "2027-01-01T23:54:29.750558784Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 164208,
+      "spentMicros": 9119
+    },
+    {
+      "at": "2027-01-01T23:54:33.835955621Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 166875,
+      "spentMicros": 10877
+    },
+    {
+      "at": "2027-01-01T23:54:38.911685727Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 171150,
+      "spentMicros": 8942
+    },
+    {
+      "at": "2027-01-01T23:54:42.536085888Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-05",
+      "reservedMicros": 174763,
+      "spentMicros": 3943
+    },
+    {
+      "at": "2027-01-01T23:55:45.117369747Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-06",
+      "reservedMicros": 134548,
+      "spentMicros": 29041
+    },
+    {
+      "at": "2027-01-01T23:56:01.514919006Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-06",
+      "reservedMicros": 149403,
+      "spentMicros": 13152
+    },
+    {
+      "at": "2027-01-01T23:56:04.862199767Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-06",
+      "reservedMicros": 152368,
+      "spentMicros": 2984
+    },
+    {
+      "at": "2027-01-01T23:56:06.523889448Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-07",
+      "reservedMicros": 134825,
+      "spentMicros": 35478
+    },
+    {
+      "at": "2027-01-01T23:56:24.434929316Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-07",
+      "reservedMicros": 153235,
+      "spentMicros": 11935
+    },
+    {
+      "at": "2027-01-01T23:56:26.494601157Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 134660,
+      "spentMicros": 3406
+    },
+    {
+      "at": "2027-01-01T23:56:28.739934346Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 136195,
+      "spentMicros": 14103
+    },
+    {
+      "at": "2027-01-01T23:56:37.295035878Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 141605,
+      "spentMicros": 7192
+    },
+    {
+      "at": "2027-01-01T23:56:40.339335589Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 142493,
+      "spentMicros": 14359
+    },
+    {
+      "at": "2027-01-01T23:56:47.628358798Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 148678,
+      "spentMicros": 32003
+    },
+    {
+      "at": "2027-01-01T23:57:01.665350210Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 163920,
+      "spentMicros": 14216
+    },
+    {
+      "at": "2027-01-01T23:57:05.516873647Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-08",
+      "reservedMicros": 167195,
+      "spentMicros": 3496
+    },
+    {
+      "at": "2027-01-01T23:57:08.163028942Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-09",
+      "reservedMicros": 134468,
+      "spentMicros": 23576
+    },
+    {
+      "at": "2027-01-01T23:57:20.450487471Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-09",
+      "reservedMicros": 147268,
+      "spentMicros": 7714
+    },
+    {
+      "at": "2027-01-01T23:57:21.879840454Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-10",
+      "reservedMicros": 134353,
+      "spentMicros": 31761
+    },
+    {
+      "at": "2027-01-01T23:57:37.653331827Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-10",
+      "reservedMicros": 151245,
+      "spentMicros": 11017
+    },
+    {
+      "at": "2027-01-01T23:57:39.546854015Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 135828,
+      "spentMicros": 30421
+    },
+    {
+      "at": "2027-01-01T23:57:54.652605901Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 152223,
+      "spentMicros": 13873
+    },
+    {
+      "at": "2027-01-01T23:57:58.764360610Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 153863,
+      "spentMicros": 13642
+    },
+    {
+      "at": "2027-01-01T23:58:05.299611652Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 159175,
+      "spentMicros": 17115
+    },
+    {
+      "at": "2027-01-01T23:58:12.670992981Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-11",
+      "reservedMicros": 167068,
+      "spentMicros": 5790
+    },
+    {
+      "at": "2027-01-01T23:58:14.633560567Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-12",
+      "reservedMicros": 134038,
+      "spentMicros": 24186
+    },
+    {
+      "at": "2027-01-01T23:58:27.420567845Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-12",
+      "reservedMicros": 146038,
+      "spentMicros": 8196
+    },
+    {
+      "at": "2027-01-01T23:58:28.962291697Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 134478,
+      "spentMicros": 3071
+    },
+    {
+      "at": "2027-01-01T23:58:30.728986668Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 135780,
+      "spentMicros": 32205
+    },
+    {
+      "at": "2027-01-01T23:58:46.825688580Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 151630,
+      "spentMicros": 15011
+    },
+    {
+      "at": "2027-01-01T23:58:50.625051058Z",
+      "model": "claude-sonnet-5-6",
+      "caseId": "D-14",
+      "reservedMicros": 154988,
+      "spentMicros": 3350
     }
   ]
 }
