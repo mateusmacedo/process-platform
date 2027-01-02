@@ -82,6 +82,7 @@ test.describe('diretório do espaço: grupos, cargos e unidades', () => {
       kind: 'group',
       name: 'Tributário',
       members: ['person-e2e'],
+      revision: 2,
     });
   });
 
