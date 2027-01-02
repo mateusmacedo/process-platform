@@ -1,0 +1,51 @@
+{
+  "id": "C-02",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Não precisamos mais receber o visitante: depois de liberada, a visita já está concluída.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A liberação leva direto ao fim da visita."
+          }
+        },
+        {
+          "name": "reconnect",
+          "arguments": {
+            "edgeId": "liberar-approved",
+            "targetId": "feita"
+          }
+        },
+        {
+          "name": "remove_step",
+          "arguments": {
+            "nodeId": "receber"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "removeStep",
+        "matches": {
+          "nodeId": "receber"
+        }
+      },
+      {
+        "type": "reconnect",
+        "matches": {
+          "edgeId": "liberar-approved",
+          "targetId": "feita"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

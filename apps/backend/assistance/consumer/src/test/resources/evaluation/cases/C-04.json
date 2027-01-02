@@ -1,0 +1,46 @@
+{
+  "id": "C-04",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Quem libera a visita precisa escrever as condições da entrada.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A liberação passa a pedir as condições da entrada."
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "c1",
+            "nodeId": "liberar",
+            "label": "Condições da entrada",
+            "fieldType": "long-text",
+            "key": "condicoes",
+            "required": true
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "nodeId": "liberar"
+        },
+        "contains": {
+          "label": "condições"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

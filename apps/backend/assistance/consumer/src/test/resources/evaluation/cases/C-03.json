@@ -1,0 +1,41 @@
+{
+  "id": "C-03",
+  "intent": "changeProcess",
+  "design": "visit",
+  "text": "Quando a visita não é liberada, o processo termina como rejeitado.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O fim sem liberação passa a contar como rejeitado."
+          }
+        },
+        {
+          "name": "set_outcome",
+          "arguments": {
+            "nodeId": "negada",
+            "value": "rejected",
+            "label": ""
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setOutcome",
+        "matches": {
+          "nodeId": "negada",
+          "value": "rejected"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}
