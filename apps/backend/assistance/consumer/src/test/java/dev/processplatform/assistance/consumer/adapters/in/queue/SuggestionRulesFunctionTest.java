@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.assistance.core.application.service.FakeGrants;
 import dev.processplatform.assistance.core.application.service.Scenario;
 import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.PartTool;
 import dev.processplatform.assistance.core.domain.model.ProposalJson;
 import dev.processplatform.assistance.core.domain.model.Purchase;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
@@ -41,6 +42,7 @@ import dev.processplatform.process.graph.domain.model.StepField;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import java.util.Set;
 
 /** A regra e o prazo respondidos pelo consumidor, com o motor de verdade. */
 @QuarkusTest
@@ -185,8 +187,19 @@ class SuggestionRulesFunctionTest {
     Map<String, Object> arguments = new LinkedHashMap<>();
     ((Map<?, ?>) operations.getFirst())
         .forEach((name, value) -> arguments.put((String) name, value));
-    arguments.remove("type");
+    arguments.keySet().retainAll(fieldsOf(tool));
     return call(tool, arguments);
+  }
+
+  private static Set<String> fieldsOf(String tool) {
+    return PartTool.offeredTo(SuggestionIntent.DESCRIBE_PROCESS).stream()
+        .map(PartTool::definition)
+        .filter(definition -> definition.name().equals(tool))
+        .findFirst()
+        .orElseThrow()
+        .input()
+        .properties()
+        .keySet();
   }
 
   private static InferenceEvent explain() {

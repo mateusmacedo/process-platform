@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,6 +40,26 @@ class PartToolTest {
         "set_branch_comparison").definition().input();
 
     assertFalse(input.properties().containsKey("type"));
+  }
+
+  @Test
+  void asksTheModelOnlyForTheFieldsTheOperationUses() {
+    assertEquals(Set.of("nodeId", "port", "targetId", "source"),
+        tool("connect").definition().input().properties().keySet());
+    assertEquals(Set.of("id", "kind", "label", "source"),
+        tool("add_step").definition().input().properties().keySet());
+  }
+
+  @Test
+  void leavesBlankWhatTheOperationDoesNotUse() {
+    ProposedOperation connected = tool("connect").partOf(Map.of("nodeId", "n1",
+        "port", "out", "targetId", "n2", "source", "")).operation();
+
+    assertEquals(OperationType.CONNECT, connected.type());
+    assertEquals("n2", connected.targetId());
+    assertEquals("", connected.label());
+    assertFalse(connected.required());
+    assertEquals(List.of(), connected.options());
   }
 
   @Test

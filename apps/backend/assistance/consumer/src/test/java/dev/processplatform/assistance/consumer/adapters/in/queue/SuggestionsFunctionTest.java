@@ -533,17 +533,10 @@ class SuggestionsFunctionTest {
     world.seed(pending);
   }
 
-  /** Os argumentos de uma operação: o que não é dito vem vazio. */
+  /** Os argumentos de uma operação, sem trecho de origem. */
   private static Map<String, Object> operation(Object... changed) {
     Map<String, Object> arguments = new LinkedHashMap<>();
-    for (String name : new String[]{"id", "nodeId", "port", "targetId",
-        "edgeId", "branchId", "fieldId", "kind", "label", "source",
-        "fieldType", "key", "dataNodeId", "dataKey", "operator", "value",
-        "assignee"}) {
-      arguments.put(name, "");
-    }
-    arguments.put("required", false);
-    arguments.put("options", List.of());
+    arguments.put("source", "");
     for (int i = 0; i < changed.length; i += 2) {
       arguments.put((String) changed[i], changed[i + 1]);
     }
