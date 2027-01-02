@@ -125,6 +125,7 @@ public record Proposal(List<ProposedOperation> operations,
 
   boolean saysNothing() {
     return operations.isEmpty() && openQuestions.isEmpty()
-        && explanation.text().isBlank();
+        && explanation.text().isBlank()
+        && explanation.limitations().isEmpty();
   }
 }

@@ -15,6 +15,7 @@ public final class ProposalJson {
   private final List<Object> questions = new ArrayList<>();
   private final List<Object> examples = new ArrayList<>();
   private final List<Object> references = new ArrayList<>();
+  private final List<Object> limitations = new ArrayList<>();
   private Map<String, Object> fieldSuggestion = object("fieldId", "",
       "value", "");
 
@@ -64,6 +65,11 @@ public final class ProposalJson {
     return this;
   }
 
+  public ProposalJson limitation(String limitation) {
+    limitations.add(limitation);
+    return this;
+  }
+
   public ProposalJson fieldSuggestion(String fieldId, String value) {
     fieldSuggestion = object("fieldId", fieldId, "value", value);
     return this;
@@ -71,7 +77,7 @@ public final class ProposalJson {
 
   public Map<String, Object> explained(String text) {
     Map<String, Object> explanation = object("text", text, "references",
-        references, "limitations", List.of(), "fieldSuggestion",
+        references, "limitations", limitations, "fieldSuggestion",
         fieldSuggestion);
     return object("operations", operations, "openQuestions", questions,
         "examples", examples, "explanation", explanation);
