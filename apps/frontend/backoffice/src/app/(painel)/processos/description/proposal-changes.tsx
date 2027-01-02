@@ -2,6 +2,8 @@ import { useSession } from '@/core/session/session-context';
 import { candidatesText } from '@/shared/process/task-candidates-text';
 import { useWorkspaceDirectory } from '@/shared/process/workspace-directory';
 
+import { useActivityChoicesContext } from '../activity-choices-context';
+import { activityNameOf } from '../activity-switch';
 import type { BlockData, StepCandidate } from '../model/blocks';
 import type { ProcessDocument } from '../model/document';
 import { proposalChanges } from './model/proposal-changes';
@@ -20,6 +22,7 @@ export function ProposalChanges({
 }: Readonly<ProposalChangesProps>) {
   const reading = useWorkspaceDirectory();
   const { user } = useSession();
+  const activityName = activityNameOf(useActivityChoicesContext());
   const directory = reading.kind === 'ready' ? reading.directory : null;
 
   function candidateName(candidate: StepCandidate): string {
@@ -50,6 +53,7 @@ export function ProposalChanges({
     proposed,
     levelPath,
     responsibleText,
+    activityText: (id) => activityName(id) ?? id,
   });
   if (changes.length === 0) {
     return null;
@@ -59,13 +63,17 @@ export function ProposalChanges({
       {changes.map((change) => (
         <li key={change.key} className="list-group-item px-2 py-1 small">
           <span className="fw-semibold">{`${change.block}: ${change.subject}`}</span>
-          <dl className="mb-0">
-            <dt className="d-inline fw-normal text-body-secondary">Antes</dt>{' '}
-            <dd className="d-inline">{change.before}</dd>
-            <br />
-            <dt className="d-inline fw-normal text-body-secondary">Depois</dt>{' '}
-            <dd className="d-inline mb-0">{change.after}</dd>
-          </dl>
+          {change.removal ? (
+            <span className="badge text-bg-danger ms-2">Removido</span>
+          ) : (
+            <dl className="mb-0">
+              <dt className="d-inline fw-normal text-body-secondary">Antes</dt>{' '}
+              <dd className="d-inline">{change.before}</dd>
+              <br />
+              <dt className="d-inline fw-normal text-body-secondary">Depois</dt>{' '}
+              <dd className="d-inline mb-0">{change.after}</dd>
+            </dl>
+          )}
         </li>
       ))}
     </ul>

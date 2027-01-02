@@ -20,6 +20,7 @@ export interface ClientRequestFailedEvent {
 /** As intenções com formulário cujo abandono é contado; a lista é repetida no BFF. */
 export type ClientAction =
   | 'create_process'
+  | 'instruct_process'
   | 'publish_version'
   | 'create_connection'
   | 'create_partner'

@@ -44,6 +44,7 @@ function changesOf({ document, proposed, levelPath = [] }: Comparison) {
     proposed,
     levelPath,
     responsibleText: (data) => data.role ?? 'Qualquer membro',
+    activityText: (id) => `Atividade ${id}`,
   }).map(({ block, subject, before, after }) => ({
     block,
     subject,
@@ -204,13 +205,63 @@ describe('proposalChanges: níveis e nada mudado', () => {
     ).toEqual([]);
   });
 
-  it('deixa de fora o bloco que é novo e o que saiu', () => {
+  it('deixa de fora o bloco que é novo e põe na frente o que saiu', () => {
     const changes = changesOf({
-      document: documentOf([node('saiu', { data: { role: 'A' } })]),
-      proposed: documentOf([node('novo', { data: { role: 'B' } })]),
+      document: documentOf([
+        node('fica', { data: { label: 'Fica', role: 'A' } }),
+        node('saiu', { data: { label: 'Saiu', role: 'A' } }),
+      ]),
+      proposed: documentOf([
+        node('fica', { data: { label: 'Fica', role: 'B' } }),
+        node('novo', { data: { role: 'B' } }),
+      ]),
     });
 
-    expect(changes).toEqual([]);
+    expect(changes).toEqual([
+      {
+        block: 'Saiu',
+        subject: 'Bloco',
+        before: 'No processo',
+        after: 'Removido',
+      },
+      { block: 'Fica', subject: 'Responsável', before: 'A', after: 'B' },
+    ]);
+  });
+
+  it('mostra o nome, o desfecho, a atividade e as entradas que mudam', () => {
+    const input = (key: string, expression: string) => ({
+      id: key,
+      key,
+      expression,
+    });
+    const changes = changesOf({
+      document: documentOf([
+        node('a', { data: { label: 'Fim' } }),
+        node('b', {
+          data: { label: 'Reservar', inputMappings: [input('sala', '"1"')] },
+        }),
+      ]),
+      proposed: documentOf([
+        node('a', { data: { label: 'Encerrado', outcome: 'rejected' } }),
+        node('b', {
+          data: {
+            label: 'Reservar',
+            activityType: 'sala.reservar.v1',
+            inputMappings: [input('dia', '"2"')],
+          },
+        }),
+      ]),
+    });
+
+    expect(
+      changes.map(({ subject, before, after }) => [subject, before, after]),
+    ).toEqual([
+      ['Nome', 'Fim', 'Encerrado'],
+      ['Desfecho', 'Nenhum', 'Recusado'],
+      ['Atividade', 'Nenhum', 'Atividade sala.reservar.v1'],
+      ['Entrada sala', '"1"', 'Nenhum'],
+      ['Entrada dia', 'Nenhum', '"2"'],
+    ]);
   });
 
   it('não mostra nada quando a proposta é o próprio documento', () => {
@@ -222,6 +273,7 @@ describe('proposalChanges: níveis e nada mudado', () => {
       proposed: counted,
       levelPath: [],
       responsibleText: () => String(read++),
+      activityText: String,
     });
 
     expect(changes).toEqual([]);

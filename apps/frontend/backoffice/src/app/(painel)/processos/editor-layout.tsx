@@ -94,6 +94,7 @@ interface EditorLayoutProps
     | 'contractReader'
     | 'canSave'
     | 'description'
+    | 'onAssist'
   > {
   readonly opening: EditorOpening;
   readonly store: DraftStore;
@@ -115,6 +116,7 @@ export function EditorLayout({
   canSave = true,
   processName,
   description,
+  onAssist,
 }: Readonly<EditorLayoutProps>) {
   const [preview, setPreview] = useState<CanvasPreview | null>(null);
   const editor = useProcessEditor({
@@ -137,6 +139,9 @@ export function EditorLayout({
     () => ({ hasChanges: canSave && draft.hasChanges, save: draft.save }),
     [canSave, draft.hasChanges, draft.save],
   );
+  const showsProperties =
+    description === undefined ||
+    (description.mode === 'instruct' && preview === null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const insertions = useRef(0);
@@ -211,6 +216,8 @@ export function EditorLayout({
             simulator={simulator}
             samples={samples}
             onShowHistory={onShowHistory}
+            onAssist={onAssist}
+            assisting={description !== undefined}
             onFitView={() => {
               void fitView(WHOLE_DRAWING_VIEW);
             }}
@@ -254,7 +261,8 @@ export function EditorLayout({
                     draft={draft}
                     onPreview={setPreview}
                   />
-                ) : (
+                ) : null}
+                {showsProperties ? (
                   <PropertiesPanel
                     graph={graph}
                     lanes={editor.path.length === 0 ? editor.lanes : []}
@@ -262,7 +270,7 @@ export function EditorLayout({
                     commands={commands}
                     owner={editor.owner}
                   />
-                )}
+                ) : null}
               </div>
             </div>
           </DeclarationsProvider>

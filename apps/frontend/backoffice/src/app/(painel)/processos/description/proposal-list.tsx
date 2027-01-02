@@ -39,7 +39,9 @@ function ProposalItem({
   const id = useId();
   const key = itemKey(origin.ref);
   const included = !excluded.some((ref) => itemKey(ref) === key);
-  const mine = pending.filter((item) => itemKey(item.ref) === key);
+  const mine = pending.filter(
+    (item) => item.kind !== 'connection' && itemKey(item.ref) === key,
+  );
   return (
     <li className="list-group-item px-2 py-1">
       {origin.ref.branchId === undefined ? (

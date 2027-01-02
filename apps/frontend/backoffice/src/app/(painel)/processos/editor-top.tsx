@@ -27,6 +27,8 @@ export interface EditorTopProps {
   readonly samples?: SampleSetService;
   /** Abre o histórico do rascunho, que a página desenha fora do editor para sobreviver à volta. */
   readonly onShowHistory?: () => void;
+  readonly onAssist?: () => void;
+  readonly assisting?: boolean;
 }
 
 /** Barra de ações e o resumo da validação, acima do editor, e a simulação e a impressão que ela abre. */
@@ -37,6 +39,8 @@ export function EditorTop({
   simulator,
   samples,
   onShowHistory,
+  onAssist,
+  assisting,
 }: Readonly<EditorTopProps>) {
   const { graph } = editor;
   const [simulating, setSimulating] = useState(false);
@@ -67,6 +71,8 @@ export function EditorTop({
         })}
         onShowHistory={onShowHistory}
         onPrint={() => setPrinting(true)}
+        onAssist={onAssist}
+        assisting={assisting}
       />
       <ValidationNotice validation={editor.validation} />
       {simulating && simulator ? (

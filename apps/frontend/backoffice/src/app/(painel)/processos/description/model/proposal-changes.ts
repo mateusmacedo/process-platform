@@ -1,5 +1,6 @@
 import type { BlockData, GraphEdge, GraphNode } from '../../model/blocks';
 import type { ProcessDocument } from '../../model/document';
+import { OUTCOMES } from '../../model/fields';
 import { graphAt } from '../../model/subprocess';
 
 export interface ProposalChange {
@@ -9,6 +10,8 @@ export interface ProposalChange {
   readonly subject: string;
   readonly before: string;
   readonly after: string;
+  /** O bloco sai do processo. */
+  readonly removal?: boolean;
 }
 
 export interface ProposalChangesParams {
@@ -17,12 +20,14 @@ export interface ProposalChangesParams {
   readonly levelPath: readonly string[];
   /** Quem assume o bloco, por extenso. */
   readonly responsibleText: (data: BlockData) => string;
+  /** O nome da atividade no catálogo. */
+  readonly activityText: (activityType: string) => string;
 }
 
-interface NodeChange {
+interface NodeChange
+  extends Pick<ProposalChangesParams, 'responsibleText' | 'activityText'> {
   readonly before: GraphNode;
   readonly after: GraphNode;
-  readonly responsibleText: ProposalChangesParams['responsibleText'];
 }
 
 interface Difference {
@@ -95,6 +100,44 @@ function fieldDifferences({ before, after }: NodeChange): Difference[] {
   return changed;
 }
 
+function outcomeName({ outcome, outcomeLabel }: BlockData): string {
+  const named = OUTCOMES.find((option) => option.value === outcome);
+  return outcomeLabel || named?.label || NONE;
+}
+
+function inputDifferences({ before, after }: NodeChange): Difference[] {
+  const earlier = before.data.inputMappings ?? [];
+  const later = after.data.inputMappings ?? [];
+  const keys = new Set([...earlier, ...later].map((item) => item.key));
+  const written = (mappings: typeof later, key: string) =>
+    mappings.find((item) => item.key === key)?.expression || NONE;
+  return [...keys].map((key) => ({
+    subject: `Entrada ${key}`,
+    before: written(earlier, key),
+    after: written(later, key),
+  }));
+}
+
+function contentDifferences(change: NodeChange): Difference[] {
+  const { before, after, activityText } = change;
+  const activityName = ({ activityType }: BlockData) =>
+    activityType ? activityText(activityType) : NONE;
+  return [
+    { subject: 'Nome', before: before.data.label, after: after.data.label },
+    {
+      subject: 'Desfecho',
+      before: outcomeName(before.data),
+      after: outcomeName(after.data),
+    },
+    {
+      subject: 'Atividade',
+      before: activityName(before.data),
+      after: activityName(after.data),
+    },
+    ...inputDifferences(change),
+  ];
+}
+
 function nodeDifferences(change: NodeChange): Difference[] {
   const { before, after, responsibleText } = change;
   const responsible: Difference = {
@@ -103,6 +146,7 @@ function nodeDifferences(change: NodeChange): Difference[] {
     after: responsibleText(after.data),
   };
   return [
+    ...contentDifferences(change),
     ...branchDifferences(change),
     ...fieldDifferences(change),
     responsible,
@@ -154,6 +198,7 @@ export function proposalChanges({
   proposed,
   levelPath,
   responsibleText,
+  activityText,
 }: ProposalChangesParams): readonly ProposalChange[] {
   if (document === proposed) {
     return [];
@@ -163,14 +208,23 @@ export function proposalChanges({
   if (earlier === undefined || later === undefined) {
     return [];
   }
+  const removals: ProposalChange[] = [];
   const changes: ProposalChange[] = [];
   for (const before of earlier.nodes) {
     const after = later.nodes.find((node) => node.id === before.id);
     if (after === undefined) {
+      removals.push({
+        key: `${before.id}:removal`,
+        block: before.data.label,
+        subject: 'Bloco',
+        before: 'No processo',
+        after: 'Removido',
+        removal: true,
+      });
       continue;
     }
     const differences = [
-      ...nodeDifferences({ before, after, responsibleText }),
+      ...nodeDifferences({ before, after, responsibleText, activityText }),
       ...connectionDifferences({
         before: { node: before, edges: earlier.edges, nodes: earlier.nodes },
         after: { node: after, edges: later.edges, nodes: later.nodes },
@@ -186,5 +240,5 @@ export function proposalChanges({
       }
     }
   }
-  return changes;
+  return [...removals, ...changes];
 }

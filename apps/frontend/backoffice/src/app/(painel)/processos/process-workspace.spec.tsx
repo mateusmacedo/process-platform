@@ -277,7 +277,7 @@ describe('ProcessWorkspace: rascunho na troca de espaço', () => {
 });
 
 describe('ProcessWorkspace: responsável da tarefa', () => {
-  it('lê os papéis do espaço ativo só quando a tarefa passa a ser de um papel', async () => {
+  it('lê os papéis do espaço ativo só quando um bloco precisa deles', async () => {
     const people = {
       workspace: vi.fn(async () =>
         succeeded({
@@ -290,16 +290,17 @@ describe('ProcessWorkspace: responsável da tarefa', () => {
       ),
     };
     await renderWorkspace({ people });
-    fireEvent.click(button('Inserir Tarefa humana'));
+    fireEvent.click(button('Inserir Temporizador'));
     expect(people.workspace).not.toHaveBeenCalled();
+    fireEvent.click(button('Inserir Tarefa humana'));
 
     fireEvent.change(screen.getByLabelText('Responsável'), {
       target: { value: 'role' },
     });
 
     expect(
-      await screen.findByRole('option', { name: 'Diretoria' }),
-    ).toBeTruthy();
+      await screen.findAllByRole('option', { name: 'Diretoria' }),
+    ).not.toHaveLength(0);
     expect(people.workspace).toHaveBeenCalledWith(TEST_WORKSPACE_ID);
   });
 });

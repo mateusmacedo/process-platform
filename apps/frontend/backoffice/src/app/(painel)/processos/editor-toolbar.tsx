@@ -36,6 +36,10 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onShowHistory?: () => void;
   /** Abre a impressão, inclusive com o nível vazio, que ela mesma avisa; sem ele, a impressão fica desligada. */
   readonly onPrint?: () => void;
+  /** Abre a assistência; sem ele, o botão não aparece. */
+  readonly onAssist?: () => void;
+  /** A gaveta da assistência ou da descrição já está aberta. */
+  readonly assisting?: boolean;
 }
 
 interface ToolbarAction {
@@ -257,6 +261,18 @@ export function EditorToolbar(props: Readonly<EditorToolbarProps>) {
       <ActionGroup label="Seleção" actions={selectionActions(props)} />
       <ArrangeGroup {...props} />
       <ActionGroup label="Canvas" actions={canvasActions(props)} />
+      {props.onAssist ? (
+        <CButton
+          type="button"
+          size="sm"
+          color="primary"
+          variant="outline"
+          disabled={props.assisting}
+          onClick={props.onAssist}
+        >
+          Assistência
+        </CButton>
+      ) : null}
       <IssueBadge count={props.issueCount} />
     </div>
   );

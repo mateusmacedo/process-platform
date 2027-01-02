@@ -60,6 +60,8 @@ export interface ProcessEditorProps {
   readonly processName?: string;
   /** A descrição em curso neste processo, quando ele nasceu por "Descrever processo". */
   readonly description?: DescriptionSession;
+  /** Abre a assistência; ausente para quem não pode usá-la. */
+  readonly onAssist?: () => void;
   /** O bloco que o editor abre já selecionado. */
   readonly focusStepId?: string;
 }
@@ -97,6 +99,7 @@ function OpenedEditor({
   canSave,
   processName,
   description,
+  onAssist,
   focusStepId,
 }: Readonly<ProcessEditorProps>) {
   const [opening] = useState(() => openEditor({ store, sample: initial }));
@@ -119,6 +122,7 @@ function OpenedEditor({
             canSave={canSave}
             processName={processName}
             description={description}
+            onAssist={onAssist}
           />
           {focusStepId === undefined ? null : (
             <OpeningSelection stepId={focusStepId} />

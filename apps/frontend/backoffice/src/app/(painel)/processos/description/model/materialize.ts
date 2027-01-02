@@ -4,14 +4,21 @@ import type { ProcessDocument } from '../../model/document';
 import { graphAt, withInnerGraph } from '../../model/subprocess';
 import type { ItemRef } from './item-ref';
 import { settleAssignees } from './materialize-assignees';
-import { addBlocks, addBranches, connectBlocks } from './materialize-blocks';
+import {
+  addBlocks,
+  addBranches,
+  connectBlocks,
+  insertBlocks,
+} from './materialize-blocks';
 import {
   applyComparisons,
   applyDefaultBranches,
   pendingConditions,
 } from './materialize-conditions';
+import { applyActivities, applyOutcomes } from './materialize-contents';
 import { applyDeadlines } from './materialize-deadlines';
 import { addFields, applyFieldRules } from './materialize-fields';
+import { replaceWhatExists } from './materialize-replacements';
 import { createAssembly, sameElements } from './materialize-state';
 import type { DataSources } from './offered-data';
 import { selectSteps } from './proposal-selection';
@@ -46,7 +53,13 @@ export type PendingItem =
       readonly ref: ItemRef;
       readonly text: string;
     }
-  | { readonly kind: 'condition'; readonly ref: ItemRef };
+  | { readonly kind: 'condition'; readonly ref: ItemRef }
+  | {
+      readonly kind: 'connection';
+      readonly ref: ItemRef;
+      /** O nome do bloco no desenho proposto. */
+      readonly text: string;
+    };
 
 /** De onde veio cada bloco, ramo ou campo que a proposta criou. */
 export interface ItemOrigin {
@@ -113,12 +126,16 @@ export function materialize(params: MaterializeParams): Materialization {
   const { steps, dropped } = selection;
   addBlocks({ assembly, steps });
   addBranches({ assembly, steps });
+  insertBlocks({ assembly, steps });
+  replaceWhatExists({ assembly, steps });
   applyDeadlines({ assembly, steps });
   addFields({ assembly, steps });
   applyFieldRules({ assembly, steps });
   applyComparisons({ assembly, steps });
   applyDefaultBranches({ assembly, steps });
   connectBlocks({ assembly, steps });
+  applyOutcomes({ assembly, steps });
+  applyActivities({ assembly, steps });
   settleAssignees({ assembly, steps, choices: params.assignees });
   pendingConditions({ assembly, steps: dropped });
   const after = { nodes: assembly.nodes, edges: assembly.edges };

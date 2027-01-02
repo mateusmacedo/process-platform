@@ -164,4 +164,25 @@ describe('selectSteps', () => {
       expect(only(...gone)).toContain(step);
     }
   });
+
+  it('tira a entrada de atividade que cita o bloco ou o campo desmarcado', () => {
+    const input = (nodeId: string, value: string) =>
+      operation({ type: 'setActivityInput', nodeId, key: 'texto', value });
+    const steps = [
+      input('aviso', 'Pedido de {{pedido.valor}}'),
+      input('aviso', '{{outro.valor}}'),
+      input('aviso', 'Sem dado'),
+      operation({ type: 'reconnect', edgeId: 'e-1', targetId: 'pedido' }),
+    ].map((value, index) => ({
+      seq: index + 1,
+      operation: value,
+      sourceExcerpt: '',
+    }));
+    const kept = (excluded: { nodeId: string; fieldId?: string }) =>
+      selectSteps({ steps, excluded: [excluded] }).steps.map(({ seq }) => seq);
+
+    expect(kept({ nodeId: 'pedido' })).toEqual([2, 3]);
+    expect(kept({ nodeId: 'pedido', fieldId: 'valor' })).toEqual([2, 3, 4]);
+    expect(kept({ nodeId: 'aviso' })).toEqual([4]);
+  });
 });

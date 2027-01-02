@@ -6,12 +6,14 @@ import { useSuggestion } from '@/shared/hooks/use-suggestion';
 
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
+import { activitySource } from '../activity-switch';
 import { payloadOfText } from '../document-payload';
 import { graphAt } from '../model/subprocess';
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';
 import { describedLevel } from './described-level';
 import type { DescriptionSession } from './description-session';
+import { DESCRIPTION_WORDS } from './description-words';
 import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
 import { canBecomeStale, isWorking } from './suggestion-state';
 import { useApplyProposal } from './use-apply-proposal';
@@ -41,6 +43,8 @@ export function useDescriptionFlow({
   const [stopping, setStopping] = useState(false);
   const { phase, parts, suggestionId } = suggestion;
   const working = isWorking(phase);
+  const instructing = session.mode === 'instruct';
+  const [applied, setApplied] = useState(false);
   const selection = useProposalSelection(parts);
   const { excluded, choices } = selection;
   const choicesCatalog = useActivityChoicesContext();
@@ -48,7 +52,12 @@ export function useDescriptionFlow({
     () => activityResultOf(choicesCatalog, editor.declarations),
     [choicesCatalog, editor.declarations],
   );
+  const activities = useMemo(
+    () => activitySource(choicesCatalog),
+    [choicesCatalog],
+  );
   const preview = usePreviewMaterialization({
+    activities,
     activityResult,
     declarations: editor.declarations,
     document: editor.document,
@@ -71,7 +80,7 @@ export function useDescriptionFlow({
   latest.current = current;
 
   const tracking = useAbandonReport({
-    action: 'create_process',
+    action: instructing ? 'instruct_process' : 'create_process',
     value: hasProposal,
     pristine: false,
   });
@@ -100,6 +109,7 @@ export function useDescriptionFlow({
     preview.startRound();
     forget();
     setObsolete(false);
+    setApplied(false);
     if (text.trim() === '') {
       return;
     }
@@ -111,10 +121,11 @@ export function useDescriptionFlow({
       draftRevision: revisionNumber,
       levelPath,
       unsaved: draft.hasChanges,
+      mode: session.mode,
     };
     void suggestion.request(
       {
-        intent: 'describeProcess',
+        intent: instructing ? 'changeProcess' : 'describeProcess',
         text,
         answers: sent,
         base: {
@@ -175,7 +186,14 @@ export function useDescriptionFlow({
     onDisabled: suggestion.end,
     onApplied: () => {
       tracking.succeeded();
-      close();
+      if (!instructing) {
+        close();
+        return;
+      }
+      forget();
+      preview.forgetRounds();
+      setText('');
+      setApplied(true);
     },
   });
 
@@ -199,12 +217,26 @@ export function useDescriptionFlow({
     session.onClose();
   };
 
-  const discard = () => {
+  const giveUp = () => {
     if (phase === 'ready' && hasProposal) {
       outcome.resolve({ resolution: 'discarded' });
     }
     tracking.succeeded();
+  };
+
+  const leave = () => {
+    giveUp();
     close();
+  };
+
+  const discard = () => {
+    giveUp();
+    if (instructing) {
+      forget();
+      preview.forgetRounds();
+    } else {
+      close();
+    }
   };
 
   const blockName = (nodeId: string) => {
@@ -252,6 +284,10 @@ export function useDescriptionFlow({
     },
     cancel: forget,
     discard,
+    leave,
+    instructing,
+    applied,
+    words: DESCRIPTION_WORDS[session.mode],
     apply: outcome.apply,
   };
 }
