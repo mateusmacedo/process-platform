@@ -80,7 +80,7 @@ export const BUYING_SUMMARY: AgentSummary = {
   actions: BUYING_AGENT.actions,
 };
 
-type Overrides = Parameters<typeof fakeAccessApi>[0];
+type Overrides = NonNullable<Parameters<typeof fakeAccessApi>[0]>;
 
 export interface AgentsScenario {
   readonly workspace?: WorkspaceDetails;
@@ -94,12 +94,12 @@ export function agentsApi({
   overrides = {},
 }: AgentsScenario = {}) {
   return fakeAccessApi({
-    workspace: vi.fn(async () => succeeded(workspace)),
-    agentProfiles: vi.fn(async () => succeeded([TRIAGE])),
-    agents: vi.fn(async () => succeeded(agents)),
-    agent: vi.fn(async ({ agentId }) => {
+    workspace: vi.fn(() => Promise.resolve(succeeded(workspace))),
+    agentProfiles: vi.fn(() => Promise.resolve(succeeded([TRIAGE]))),
+    agents: vi.fn(() => Promise.resolve(succeeded(agents))),
+    agent: vi.fn(({ agentId }) => {
       const found = agents.find((one) => one.id === agentId) ?? BUYING_AGENT;
-      return succeeded(found);
+      return Promise.resolve(succeeded(found));
     }),
     ...overrides,
   });

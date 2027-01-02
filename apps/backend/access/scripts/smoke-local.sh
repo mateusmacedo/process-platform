@@ -36,6 +36,7 @@ readonly email="access-smoke.${suffix}@example.com"
 readonly created_email="access-smoke-person.${suffix}@example.com"
 readonly invited_email="access-smoke-invite.${suffix}@example.com"
 readonly password='Smoke-Senha-12345'
+readonly first_revision='If-Match: "1"'
 readonly workspace_name="Smoke ${suffix}"
 table="$(ssm_value access/table/name)"
 readonly table
@@ -364,7 +365,7 @@ expect "renomear sobre uma revisão velha responde 412" \
   "$(send_json PATCH "/workspaces/${workspace_id}" rename-stale '{"name":"Revisão velha"}' -H 'If-Match: "0"')" 412
 expect "renomear com nome em branco responde 400" "$(send_json PATCH "/workspaces/${workspace_id}" rename-blank '{"name":" "}' -H "$(if_match_of "/workspaces/${workspace_id}" .revision)")" 400
 expect "renomear workspace inexistente responde 404" \
-  "$(send_json PATCH /workspaces/smoke-inexistente rename-missing '{"name":"Qualquer"}' -H 'If-Match: "1"')" 404
+  "$(send_json PATCH /workspaces/smoke-inexistente rename-missing '{"name":"Qualquer"}' -H "${first_revision}")" 404
 
 concurrent_statuses="$(concurrent_renames)"
 expect "renomeações simultâneas sobre a mesma revisão respondem só 200 ou 412" \
@@ -406,7 +407,7 @@ expect "excluir papel sem uso responde 204" "$(write DELETE "/workspaces/${works
 expect "o papel excluído sai do workspace" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null
 jq -r --arg id "${spare_role_id}" '[.roles[] | select(.id == $id)] | length' "${body}")" 0
 expect "excluir de novo o mesmo papel responde 404" \
-  "$(write DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}" spare-role-delete-again -H 'If-Match: "1"')" 404
+  "$(write DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}" spare-role-delete-again -H "${first_revision}")" 404
 
 expect "convite com e-mail inválido responde 400" \
   "$(send_json POST "/workspaces/${workspace_id}/invitations" invite-bad-email "{\"email\":\"sem-arroba\",\"roleId\":\"${role_id}\"}")" 400
@@ -522,9 +523,9 @@ expect "remover quem supervisiona o agente responde 409" \
   "$(write DELETE "/workspaces/${workspace_id}/members/${person_id}" supervisor-removal -H "$(member_if_match "/workspaces/${workspace_id}/members/${person_id}")")" 409
 expect "o 409 da supervisora é supervisor_in_use" "$(error_code)" supervisor_in_use
 expect "alterar o agente e a supervisora responde 200" \
-  "$(send_json PUT "${agents}/${agent_id}" agent-edit "$(agent_registration Revisor "${invited_id}")" -H 'If-Match: "1"')" 200
+  "$(send_json PUT "${agents}/${agent_id}" agent-edit "$(agent_registration Revisor "${invited_id}")" -H "${first_revision}")" 200
 expect "alterar o agente com a revisão velha responde 412" \
-  "$(send_json PUT "${agents}/${agent_id}" agent-stale "$(agent_registration Triador "${invited_id}")" -H 'If-Match: "1"')" 412
+  "$(send_json PUT "${agents}/${agent_id}" agent-stale "$(agent_registration Triador "${invited_id}")" -H "${first_revision}")" 412
 expect "quem só participa lista os agentes" "$(authorized_as "${invited_token}" GET "${agents}")" 200
 expect "a lista traz o agente e a situação da supervisora" \
   "$(jq -r '.items[] | "\(.name) \(.supervisorStatus)"' "${body}")" "Revisor active"
@@ -541,7 +542,7 @@ expect "quem saiu do workspace saiu do agrupamento" "$(authorized GET "/workspac
 jq -r '.groups[0].members | join(",")' "${body}")" "${invited_id}"
 expect "excluir o agrupamento responde 204" "$(write DELETE "/workspaces/${workspace_id}/groups/${group_id}" group-delete -H "$(if_match_of "/workspaces/${workspace_id}" ".groups[] | select(.id == \"${group_id}\") | .revision")")" 204
 expect "excluir de novo o mesmo agrupamento responde 404" \
-  "$(write DELETE "/workspaces/${workspace_id}/groups/${group_id}" group-delete-again -H 'If-Match: "1"')" 404
+  "$(write DELETE "/workspaces/${workspace_id}/groups/${group_id}" group-delete-again -H "${first_revision}")" 404
 expect "workspace inexistente responde 404" "$(authorized GET "/workspaces/smoke-inexistente")" 404
 
 log_group="$(worker_log_group)"
@@ -549,9 +550,9 @@ dlq_before="$(queue_depth "${dlq_url}")"
 deleted_at_ms="$((($(date +%s) - 5) * 1000))"
 expect "excluir o workspace responde 204" "$(write DELETE "/workspaces/${workspace_id}" workspace-delete -H "$(if_match_of "/workspaces/${workspace_id}" .revision)")" 204
 expect "o workspace excluído responde 404" "$(authorized GET "/workspaces/${workspace_id}")" 404
-expect "excluir de novo responde 404" "$(write DELETE "/workspaces/${workspace_id}" workspace-delete-again -H 'If-Match: "1"')" 404
+expect "excluir de novo responde 404" "$(write DELETE "/workspaces/${workspace_id}" workspace-delete-again -H "${first_revision}")" 404
 expect "renomear o workspace excluído responde 404" \
-  "$(send_json PATCH "/workspaces/${workspace_id}" rename-deleted '{"name":"Depois de excluir"}' -H 'If-Match: "1"')" 404
+  "$(send_json PATCH "/workspaces/${workspace_id}" rename-deleted '{"name":"Depois de excluir"}' -H "${first_revision}")" 404
 list_workspace_pages
 expect "o workspace excluído sai da lista" "${times_listed}" 0
 expect "o workspace excluído sai do /me do convidado" "$(authorized_as "${invited_token}" GET /me >/dev/null

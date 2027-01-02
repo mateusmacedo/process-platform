@@ -51,6 +51,7 @@ final class ReceiptImages {
 
   private static final String PERMISSIONS = "permissions";
   private static final String REVISION = "revision";
+  private static final String STATUS = "status";
   private static final String EMAIL = "email";
   private static final String INVITED_AT = "invitedAt";
   private static final String WORKSPACE = "workspace";
@@ -175,7 +176,7 @@ final class ReceiptImages {
     fields.put("name", text(member.profile().name()));
     fields.put(EMAIL, text(member.profile().email()));
     fields.put("roles", texts(membership.roles(), RoleId::value));
-    fields.put("status", text(membership.status().name()));
+    fields.put(STATUS, text(membership.status().name()));
     fields.put(REVISION, number(membership.version()));
     if (membership.invitedAt() != null) {
       fields.put(INVITED_AT, text(membership.invitedAt().toString()));
@@ -197,7 +198,7 @@ final class ReceiptImages {
         new WorkspaceId(read(fields, "workspaceId")),
         new PersonId(read(fields, "personId")),
         set(fields, "roles", RoleId::new), revision(fields),
-        MembershipStatus.valueOf(read(fields, "status")),
+        MembershipStatus.valueOf(read(fields, STATUS)),
         invitedAt(fields),
         attributes(fields));
     List<DirectoryGroup> groups = required(fields, "groups").l().stream()
@@ -253,7 +254,7 @@ final class ReceiptImages {
     fields.put("writes", list(agent.writes()));
     fields.put("actions",
         list(agent.actions().stream().map(AgentAction::code).toList()));
-    fields.put("status", text(agent.status().code()));
+    fields.put(STATUS, text(agent.status().code()));
     fields.put(REVISION, number(agent.version()));
     return fields;
   }
@@ -270,7 +271,7 @@ final class ReceiptImages {
     return new Agent(new AgentId(read(fields, "id")), read(fields, "name"),
         new PersonId(read(fields, "supervisorId")), profile,
         ModelProvider.fromCode(read(fields, "provider")), scope,
-        AgentStatus.fromCode(read(fields, "status")), revision(fields));
+        AgentStatus.fromCode(read(fields, STATUS)), revision(fields));
   }
 
   private static AgentAction action(String code) {

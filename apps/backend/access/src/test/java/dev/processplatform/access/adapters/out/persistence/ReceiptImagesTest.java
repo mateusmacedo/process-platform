@@ -141,8 +141,9 @@ class ReceiptImagesTest {
     fields.put("actions",
         AttributeValue.fromL(List.of(AttributeValue.fromS("fly"))));
 
+    var format = image.format();
     assertThrows(IllegalStateException.class,
-        () -> ReceiptImages.result(image.format(), fields));
+        () -> ReceiptImages.result(format, fields));
   }
 
   @Test

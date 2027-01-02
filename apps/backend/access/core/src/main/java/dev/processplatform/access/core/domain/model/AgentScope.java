@@ -1,6 +1,7 @@
 package dev.processplatform.access.core.domain.model;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -62,7 +63,7 @@ public record AgentScope(List<String> reads, List<String> writes,
       List<String> reads, List<String> writes) {
     boolean unread = profile.writes().stream()
         .filter(data -> writes.contains(data.id()))
-        .map(AgentData::quotedFrom).flatMap(source -> source.stream())
+        .map(AgentData::quotedFrom).flatMap(Optional::stream)
         .anyMatch(source -> !reads.contains(source));
     if (unread) {
       throw AccessError.invalidField("writes",
