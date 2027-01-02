@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -58,7 +59,9 @@ class ExchangedEventsTest {
     @Override
     public void run() {
       action.accept(
-          new ExchangedEvents(Workflow.getLogger(ExchangedEvents.class)));
+          new ExchangedEvents(Workflow.getLogger(ExchangedEvents.class),
+              new HashSet<>(), new HashSet<>(), new HashSet<>(),
+              new HashSet<>()));
     }
   }
 

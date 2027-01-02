@@ -1,6 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import dev.processplatform.run.core.application.service.ArchiveAppliedDeliveries;
+import dev.processplatform.run.core.application.service.DeliverRetainedMessages.Outcome;
 import dev.processplatform.run.core.application.service.FindAppliedDelivery;
 import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -27,11 +28,11 @@ public class RunDeliveries {
     this.findApplied = findApplied;
   }
 
-  Uni<?> deliverRetained(RetainedLookup lookup) {
+  Uni<Outcome> deliverRetained(RetainedLookup lookup) {
     return retained.deliver(lookup);
   }
 
-  Uni<?> archive(DeliveryArchiving archiving) {
+  Uni<Void> archive(DeliveryArchiving archiving) {
     return archiveApplied.execute(new ArchiveAppliedDeliveries.Command(
         new WorkspaceId(archiving.workspaceId()),
         new RunId(archiving.runId()), archiving.deliveries()));
