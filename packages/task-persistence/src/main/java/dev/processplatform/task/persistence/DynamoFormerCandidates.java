@@ -54,7 +54,8 @@ public class DynamoFormerCandidates implements FormerCandidates {
       List<Map<String, AttributeValue>> items) {
     Set<String> keys = new TreeSet<>();
     for (Map<String, AttributeValue> item : items) {
-      if (TaskAssigned.TYPE.equals(TaskActivityItem.toActivity(item).type())) {
+      if (TaskAssigned.ASSIGNED
+          .equals(TaskActivityItem.toActivity(item).type())) {
         keys.addAll(EventBodies
             .formerCandidatesIn(TaskActivityItem.toActivity(item).body()));
       }
